@@ -1,0 +1,1336 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Ứng dụng học từ vựng và luyện phản xạ khẩu ngữ tiếng Trung theo chủ đề, đồng bộ dữ liệu thời gian thực.">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <meta name="theme-color" content="#e11d48">
+    <title>HánNgữ Phản Xạ - Luyện Khẩu Ngữ Tiếng Trung</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+                        chinese: ['"Noto Sans SC"', '"PingFang SC"', '"Microsoft YaHei"', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous">
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" crossorigin="anonymous"></script>
+    <style>
+        .perspective-1000 { perspective: 1000px; }
+        .transform-style-3d {
+            transform-style: preserve-3d;
+            transition: transform 0.55s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .backface-hidden {
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+        }
+        .rotate-y-180 { transform: rotateY(180deg); }
+        @keyframes cardShake {
+            0%, 100% { transform: translateX(0); }
+            15%, 45%, 75% { transform: translateX(-10px); }
+            30%, 60%, 90% { transform: translateX(10px); }
+        }
+        .animate-card-shake { animation: cardShake 0.45s cubic-bezier(.36,.07,.19,.97) both; }
+        @keyframes pulse-ring {
+            0% { transform: scale(0.85); opacity: 0.8; }
+            70% { transform: scale(1.45); opacity: 0; }
+            100% { transform: scale(1.45); opacity: 0; }
+        }
+        .recording-pulse::before {
+            content: '';
+            position: absolute;
+            inset: -4px;
+            border-radius: 9999px;
+            background-color: #ef4444;
+            z-index: -1;
+            animation: pulse-ring 1.25s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-200 selection:bg-rose-500 selection:text-white">
+
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <header class="bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 sticky top-0 z-30">
+        <div class="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-rose-600 to-amber-500 flex items-center justify-center text-white font-chinese font-bold text-xl shadow-md shadow-rose-500/20">
+                    汉
+                </div>
+                <div>
+                    <h1 class="font-bold text-base sm:text-lg leading-tight tracking-tight flex items-center gap-1.5">
+                        HánNgữ <span class="text-rose-600 dark:text-rose-400">Phản Xạ</span>
+                    </h1>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:block">Luyện khẩu ngữ & Từ vựng tiếng Trung</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-1.5 sm:gap-2">
+                <button onclick="openModal('supabase-modal')" id="db-status-btn" class="px-2.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 border transition-all bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800" title="Cấu hình cơ sở dữ liệu Supabase">
+                    <span id="db-status-dot" class="w-2 h-2 rounded-full bg-amber-500"></span>
+                    <span id="db-status-text" class="hidden md:inline">Chưa nối Supabase</span>
+                    <span class="md:hidden">DB</span>
+                </button>
+
+                <button onclick="openModal('excel-modal')" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:hover:bg-emerald-900/70 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/80 transition-colors flex items-center gap-1.5" title="Nhập/Xuất Excel & Tải file mẫu">
+                    <i class="fa-solid fa-file-excel"></i>
+                    <span>Excel</span>
+                </button>
+
+                <button onclick="openAddCardModal()" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-rose-600 hover:bg-rose-700 text-white shadow-sm transition-colors flex items-center gap-1.5" title="Thêm từ vựng hoặc câu mới">
+                    <i class="fa-solid fa-plus"></i>
+                    <span class="hidden sm:inline">Thêm thẻ</span>
+                </button>
+
+                <button onclick="toggleDarkMode()" class="w-9 h-9 rounded-xl flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" title="Đổi giao diện Sáng/Tối">
+                    <i id="theme-icon" class="fa-solid fa-moon"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-5 flex flex-col gap-5">
+
+        <div id="setup-banner" class="hidden bg-gradient-to-r from-amber-50 to-orange-50 dark:from-amber-950/40 dark:to-orange-950/40 border border-amber-200 dark:border-amber-800/70 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+            <div class="flex items-start gap-3">
+                <div class="w-9 h-9 rounded-xl bg-amber-100 dark:bg-amber-900/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 mt-0.5">
+                    <i class="fa-solid fa-database"></i>
+                </div>
+                <div>
+                    <h3 class="font-bold text-sm text-slate-800 dark:text-slate-100">Kết nối Supabase để lưu dữ liệu gốc tự động</h3>
+                    <p class="text-xs text-slate-600 dark:text-slate-400 mt-0.5">Hiện trang đang dùng dữ liệu tạm trên trình duyệt. Hãy dán <b>Project URL</b> và <b>Anon Key</b> của bạn để mở web lên là tải thẳng dữ liệu từ Supabase.</p>
+                </div>
+            </div>
+            <button onclick="openModal('supabase-modal')" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shrink-0 shadow-sm transition-colors">
+                Kết nối ngay
+            </button>
+        </div>
+
+        <section class="flex items-center gap-2">
+            <div id="topic-list" class="flex-1 flex items-center gap-2 overflow-x-auto no-scrollbar py-1"></div>
+            <button onclick="openModal('topic-modal')" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 shrink-0 shadow-sm transition-colors flex items-center gap-1.5">
+                <i class="fa-solid fa-folder-plus text-rose-500"></i>
+                <span>Chủ đề mới</span>
+            </button>
+        </section>
+
+        <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm flex flex-col gap-3.5">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2">
+                    <span id="current-topic-badge" class="text-lg">📚</span>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h2 id="current-topic-title" class="font-bold text-base sm:text-lg">Đang tải chủ đề...</h2>
+                            <button onclick="confirmDeleteTopic()" id="delete-topic-btn" class="text-slate-400 hover:text-rose-600 text-xs p-1 transition-colors" title="Xóa chủ đề này">
+                                <i class="fa-solid fa-trash-can"></i>
+                            </button>
+                        </div>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">
+                            Tổng số: <strong id="total-count" class="text-rose-600 dark:text-rose-400">0</strong> thẻ luyện tập liên tục
+                        </p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
+                    <button onclick="setStudyMode('vi-to-zh')" id="mode-vi-zh" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-rose-600 text-white shadow-sm flex items-center gap-1.5">
+                        <i class="fa-solid fa-microphone"></i>
+                        <span>Phản xạ (Việt → Trung)</span>
+                    </button>
+                    <button onclick="setStudyMode('zh-to-vi')" id="mode-zh-vi" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900 flex items-center gap-1.5">
+                        <i class="fa-solid fa-book-open"></i>
+                        <span>Ôn mặt chữ (Trung → Việt)</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <div class="flex items-center gap-1.5">
+                    <button onclick="setTypeFilter('all')" id="filter-all" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-800 text-white dark:bg-slate-200 dark:text-slate-900">Tất cả</button>
+                    <button onclick="setTypeFilter('Từ vựng')" id="filter-word" class="px-2.5 py-1 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">Từ vựng</button>
+                    <button onclick="setTypeFilter('Câu giao tiếp')" id="filter-sentence" class="px-2.5 py-1 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">Câu giao tiếp</button>
+                </div>
+
+                <div class="flex items-center gap-3">
+                    <label class="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400 cursor-pointer select-none">
+                        <input type="checkbox" id="show-pinyin-toggle" checked onchange="renderCard()" class="rounded text-rose-600 focus:ring-rose-500">
+                        <span>Hiện Pinyin</span>
+                    </label>
+                    <button onclick="shuffleCards()" class="text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-rose-600 flex items-center gap-1" title="Trộn ngẫu nhiên thứ tự thẻ">
+                        <i class="fa-solid fa-shuffle"></i> Trộn thẻ
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <section class="flex-1 flex flex-col items-center justify-center my-1">
+            <div id="empty-state" class="hidden w-full max-w-xl bg-white dark:bg-slate-900 rounded-3xl p-8 text-center border border-slate-200 dark:border-slate-800 shadow-sm">
+                <div class="w-16 h-16 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center text-2xl mx-auto mb-3">
+                    <i class="fa-regular fa-folder-open"></i>
+                </div>
+                <h3 class="font-bold text-lg mb-1">Chưa có thẻ học nào trong mục này</h3>
+                <p class="text-sm text-slate-500 dark:text-slate-400 mb-5">Bạn có thể thêm từng thẻ thủ công hoặc tải file Excel mẫu về để nhập hàng loạt từ vựng và câu giao tiếp.</p>
+                <div class="flex flex-wrap justify-center gap-2.5">
+                    <button onclick="openAddCardModal()" class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold">
+                        <i class="fa-solid fa-plus mr-1"></i> Thêm thẻ mới
+                    </button>
+                    <button onclick="openModal('excel-modal')" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold">
+                        <i class="fa-solid fa-file-excel mr-1"></i> Nhập từ Excel
+                    </button>
+                </div>
+            </div>
+
+            <div id="card-wrapper" class="w-full max-w-xl perspective-1000">
+                <div id="flashcard-inner" class="relative w-full min-h-[360px] sm:min-h-[390px] transform-style-3d cursor-pointer" onclick="handleCardClick(event)">
+                    
+                    <div id="card-front" class="backface-hidden absolute inset-0 bg-white dark:bg-slate-900 rounded-3xl border-2 border-slate-200/90 dark:border-slate-800 shadow-xl shadow-slate-200/40 dark:shadow-none p-6 sm:p-8 flex flex-col justify-between transition-colors">
+                        <div class="flex items-center justify-between gap-2">
+                            <span id="front-type-badge" class="px-3 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400 border border-rose-200/60 dark:border-rose-800/60">
+                                Từ vựng
+                            </span>
+                            <div class="flex items-center gap-2">
+                                <span id="card-counter" class="text-xs font-semibold text-slate-400">1 / 1</span>
+                                <button onclick="deleteCurrentCard(event)" class="w-8 h-8 rounded-full hover:bg-rose-50 dark:hover:bg-rose-950/50 text-slate-400 hover:text-rose-600 flex items-center justify-center transition-colors" title="Xóa thẻ này">
+                                    <i class="fa-solid fa-trash text-xs"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div id="front-content" class="my-auto text-center py-4 flex flex-col items-center justify-center"></div>
+
+                        <div id="front-actions" class="flex flex-col items-center gap-3 pt-2" onclick="event.stopPropagation()">
+                            <div class="flex flex-wrap items-center justify-center gap-2.5 w-full">
+                                <button id="mic-btn" onclick="toggleSpeechRecognition()" class="relative px-5 py-3 rounded-2xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-semibold text-sm shadow-lg shadow-rose-500/25 transition-all flex items-center gap-2">
+                                    <i id="mic-icon" class="fa-solid fa-microphone"></i>
+                                    <span id="mic-label">Đọc tiếng Trung</span>
+                                </button>
+
+                                <button id="reveal-btn" onclick="flipCard(true)" class="px-4 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-sm transition-colors flex items-center gap-1.5">
+                                    <i class="fa-regular fa-eye"></i>
+                                    <span>Xem đáp án</span>
+                                </button>
+                            </div>
+
+                            <div id="speech-feedback" class="hidden w-full rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-center font-medium transition-all"></div>
+                        </div>
+                    </div>
+
+                    <div id="card-back" class="backface-hidden rotate-y-180 absolute inset-0 bg-gradient-to-br from-white to-slate-50 dark:from-slate-900 dark:to-slate-900/95 rounded-3xl border-2 border-emerald-200/80 dark:border-emerald-900/60 shadow-xl p-6 sm:p-8 flex flex-col justify-between">
+                        <div class="flex items-center justify-between">
+                            <span class="px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400">
+                                Đáp án & Phát âm mẫu
+                            </span>
+                            <button onclick="flipCard(false); event.stopPropagation();" class="text-xs font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 flex items-center gap-1 px-2.5 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+                                <i class="fa-solid fa-rotate-left"></i> Lật lại mặt trước
+                            </button>
+                        </div>
+
+                        <div class="my-auto text-center py-3 flex flex-col items-center">
+                            <div id="back-hanzi" class="font-chinese text-3xl sm:text-5xl font-bold text-slate-900 dark:text-white tracking-wide mb-2">
+                                你好
+                            </div>
+                            <div id="back-pinyin" class="text-base sm:text-lg font-medium text-rose-600 dark:text-rose-400 mb-3">
+                                nǐ hǎo
+                            </div>
+                            <div id="back-meaning" class="text-lg sm:text-xl font-bold text-slate-700 dark:text-slate-200 mb-4">
+                                Xin chào
+                            </div>
+
+                            <div class="flex items-center gap-2 mb-4" onclick="event.stopPropagation()">
+                                <button onclick="speakChinese(currentCard().hanzi, 0.95)" class="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/60 dark:hover:bg-rose-900/70 text-rose-600 dark:text-rose-300 text-xs font-semibold flex items-center gap-1.5 transition-colors">
+                                    <i class="fa-solid fa-volume-high"></i> Đọc chuẩn
+                                </button>
+                                <button onclick="speakChinese(currentCard().hanzi, 0.6)" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold flex items-center gap-1.5 transition-colors">
+                                    <i class="fa-solid fa-turtle"></i> Đọc chậm
+                                </button>
+                            </div>
+
+                            <div id="back-example-box" class="w-full bg-slate-100/80 dark:bg-slate-800/70 rounded-2xl p-3.5 text-left border border-slate-200/60 dark:border-slate-700/60" onclick="event.stopPropagation()">
+                                <div class="flex items-center justify-between gap-2 mb-1">
+                                    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Ví dụ ứng dụng</span>
+                                    <button onclick="speakChinese(currentCard().ex_hanzi, 0.9)" class="text-rose-600 dark:text-rose-400 hover:underline text-xs font-semibold flex items-center gap-1">
+                                        <i class="fa-solid fa-volume-low"></i> Nghe câu
+                                    </button>
+                                </div>
+                                <p id="back-ex-hanzi" class="font-chinese text-sm sm:text-base font-medium text-slate-800 dark:text-slate-100"></p>
+                                <p id="back-ex-pinyin" class="text-xs text-rose-600 dark:text-rose-400 mt-0.5"></p>
+                                <p id="back-ex-meaning" class="text-xs text-slate-600 dark:text-slate-400 mt-0.5"></p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="nav-controls" class="relative z-20 flex items-center justify-center gap-4 mt-7 pt-1">
+                <button type="button" onclick="prevCard()" class="px-5 py-2.5 rounded-2xl bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 font-semibold text-sm shadow-sm transition-all flex items-center gap-2 cursor-pointer">
+                    <i class="fa-solid fa-arrow-left"></i> Thẻ trước
+                </button>
+                <button type="button" onclick="nextCard()" class="px-5 py-2.5 rounded-2xl bg-slate-900 dark:bg-slate-100 hover:bg-slate-800 dark:hover:bg-white text-white dark:text-slate-900 font-semibold text-sm shadow-sm transition-all flex items-center gap-2 cursor-pointer">
+                    Thẻ tiếp <i class="fa-solid fa-arrow-right"></i>
+                </button>
+            </div>
+        </section>
+    </main>
+
+    <!-- Modal Cấu hình Supabase -->
+    <div id="supabase-modal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full p-6 border border-slate-200 dark:border-slate-800 shadow-2xl">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="font-bold text-lg flex items-center gap-2">
+                    <i class="fa-solid fa-database text-emerald-500"></i> Kết Nối Database Supabase
+                </h3>
+                <button onclick="closeModal('supabase-modal')" class="w-8 h-8 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-400">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mb-4 leading-relaxed">
+                Nhập <b>Project URL</b> và <b>Anon Public Key</b> từ dự án Supabase của bạn (<i>Project Settings → API</i>). Thông tin được lưu an toàn ngay trên trình duyệt của bạn.
+            </p>
+            <div class="flex flex-col gap-3">
+                <div>
+                    <label class="block text-xs font-semibold mb-1">Project URL</label>
+                    <input type="url" id="sb-url-input" placeholder="https://xxxxxxxxxxxx.supabase.co" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:border-rose-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold mb-1">Anon Public Key</label>
+                    <input type="password" id="sb-key-input" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:border-rose-500">
+                </div>
+            </div>
+            <div class="flex items-center justify-between gap-2 mt-6">
+                <button onclick="disconnectSupabase()" class="px-3.5 py-2.5 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50">
+                    Ngắt kết nối
+                </button>
+                <div class="flex items-center gap-2">
+                    <button onclick="closeModal('supabase-modal')" class="px-4 py-2.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800">Hủy</button>
+                    <button onclick="saveSupabaseConfig()" class="px-5 py-2.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm">
+                        Lưu & Tải dữ liệu
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Nhập / Xuất Excel & Tải File Mẫu -->
+    <div id="excel-modal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-2xl w-full p-6 border border-slate-200 dark:border-slate-800 shadow-2xl max-h-[90vh] flex flex-col">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="font-bold text-lg flex items-center gap-2">
+                    <i class="fa-solid fa-file-excel text-emerald-600"></i> Nhập & Xuất Dữ Liệu Excel
+                </h3>
+                <button onclick="closeModal('excel-modal')" class="w-8 h-8 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-400">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="overflow-y-auto flex-1 pr-1 flex flex-col gap-4">
+                <div class="bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/70 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                    <div>
+                        <h4 class="font-bold text-sm text-emerald-900 dark:text-emerald-200">Bước 1: Tải file Excel mẫu chuẩn</h4>
+                        <p class="text-xs text-emerald-700 dark:text-emerald-400 mt-0.5">File mẫu gồm đầy đủ cột: <b>Chủ đề, Loại thẻ, Chữ Hán, Pinyin, Nghĩa tiếng Việt, Câu ví dụ...</b></p>
+                    </div>
+                    <button onclick="downloadExcelTemplate()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shrink-0 shadow-sm flex items-center gap-1.5 transition-colors">
+                        <i class="fa-solid fa-download"></i> Tải file Excel mẫu (.xlsx)
+                    </button>
+                </div>
+
+                <div class="border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-2xl p-6 text-center hover:border-rose-500 transition-colors">
+                    <input type="file" id="excel-file-input" accept=".xlsx,.xls,.csv" onchange="handleExcelUpload(event)" class="hidden">
+                    <label for="excel-file-input" class="cursor-pointer flex flex-col items-center">
+                        <div class="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-rose-600 flex items-center justify-center text-xl mb-2">
+                            <i class="fa-solid fa-cloud-arrow-up"></i>
+                        </div>
+                        <span class="font-bold text-sm">Bấm để chọn file Excel (.xlsx, .xls, .csv)</span>
+                        <span class="text-xs text-slate-400 mt-1">Hệ thống sẽ tự động phân loại theo cột "Chủ đề" và lưu lên Supabase</span>
+                    </label>
+                </div>
+
+                <div id="excel-preview-section" class="hidden flex flex-col gap-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-slate-700 dark:text-slate-300">Xem trước (<span id="excel-preview-count">0</span> thẻ hợp lệ):</span>
+                        <button onclick="confirmImportExcel()" id="confirm-excel-btn" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm">
+                            Xác nhận nhập dữ liệu
+                        </button>
+                    </div>
+                    <div class="max-h-44 overflow-auto rounded-xl border border-slate-200 dark:border-slate-800 text-xs">
+                        <table class="w-full text-left border-collapse">
+                            <thead class="bg-slate-100 dark:bg-slate-800 sticky top-0">
+                                <tr>
+                                    <th class="p-2">Chủ đề</th>
+                                    <th class="p-2">Loại</th>
+                                    <th class="p-2">Chữ Hán</th>
+                                    <th class="p-2">Nghĩa Việt</th>
+                                </tr>
+                            </thead>
+                            <tbody id="excel-preview-body" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="pt-4 mt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                <button onclick="exportCurrentDataToExcel()" class="text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-emerald-600 flex items-center gap-1.5">
+                    <i class="fa-solid fa-file-export"></i> Xuất toàn bộ dữ liệu hiện tại ra Excel
+                </button>
+                <button onclick="closeModal('excel-modal')" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800">Đóng</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Tạo Chủ Đề Mới -->
+    <div id="topic-modal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-sm w-full p-6 border border-slate-200 dark:border-slate-800 shadow-2xl">
+            <h3 class="font-bold text-lg mb-4">Tạo Chủ Đề Mới</h3>
+            <div class="flex flex-col gap-3">
+                <div>
+                    <label class="block text-xs font-semibold mb-1">Biểu tượng (Emoji)</label>
+                    <input type="text" id="new-topic-icon" value="📚" maxlength="4" class="w-20 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-center text-lg">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold mb-1">Tên chủ đề *</label>
+                    <input type="text" id="new-topic-title" placeholder="Ví dụ: Giao tiếp nhà hàng, HSK 3..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:border-rose-500">
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 mt-6">
+                <button onclick="closeModal('topic-modal')" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800">Hủy</button>
+                <button onclick="createNewTopic()" class="px-5 py-2 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white">Tạo chủ đề</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Thêm Thẻ Thủ Công -->
+    <div id="add-card-modal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full p-6 border border-slate-200 dark:border-slate-800 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="font-bold text-lg">Thêm Từ Vựng / Câu Mới</h3>
+                <button onclick="closeModal('add-card-modal')" class="w-8 h-8 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-400">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="flex flex-col gap-3">
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div>
+                        <label class="block text-xs font-semibold mb-1">Chủ đề</label>
+                        <select id="card-topic-select" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium"></select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold mb-1">Loại thẻ</label>
+                        <select id="card-type-select" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium">
+                            <option value="Từ vựng">Từ vựng</option>
+                            <option value="Câu giao tiếp">Câu giao tiếp</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold mb-1">Chữ Hán *</label>
+                    <input type="text" id="card-hanzi-input" placeholder="Ví dụ: 多少钱" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-chinese">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold mb-1">Pinyin *</label>
+                    <input type="text" id="card-pinyin-input" placeholder="Ví dụ: duōshao qián" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold mb-1">Nghĩa tiếng Việt *</label>
+                    <input type="text" id="card-meaning-input" placeholder="Ví dụ: Bao nhiêu tiền?" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm">
+                </div>
+                <div class="pt-2 border-t border-slate-100 dark:border-slate-800">
+                    <label class="block text-xs font-semibold text-slate-500 mb-1">Câu ví dụ (Không bắt buộc)</label>
+                    <input type="text" id="card-ex-hanzi-input" placeholder="Câu ví dụ chữ Hán" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-chinese mb-2">
+                    <input type="text" id="card-ex-pinyin-input" placeholder="Pinyin câu ví dụ" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs mb-2">
+                    <input type="text" id="card-ex-meaning-input" placeholder="Nghĩa tiếng Việt câu ví dụ" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs">
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 mt-5">
+                <button onclick="closeModal('add-card-modal')" class="px-4 py-2.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800">Hủy</button>
+                <button onclick="saveNewCard()" class="px-5 py-2.5 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white">Lưu thẻ</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const DEFAULT_SUPABASE_URL = "https://ealthnuuyryihadxevgz.supabase.co";
+        const DEFAULT_SUPABASE_ANON_KEY = "sb_publishable_sUKt2sScZN_A7UrgpLvSsA_N8CULmQH";
+
+        let supabaseClient = null;
+        let topics = [];
+        let cards = [];
+        let currentTopicId = null;
+        let currentIndex = 0;
+        let isFlipped = false;
+        let studyMode = 'vi-to-zh';
+        let typeFilter = 'all';
+        let pendingExcelRows = [];
+        let recognition = null;
+        let isRecording = false;
+        let micStream = null;
+        let micPermissionGranted = false;
+
+        const FALLBACK_TOPICS = [
+            { id: 'local-1', title: 'Chào hỏi cơ bản', icon: '👋' },
+            { id: 'local-2', title: 'Giao tiếp hàng ngày', icon: '💬' }
+        ];
+        const FALLBACK_CARDS = [
+            { id: 'c-1', topic_id: 'local-1', card_type: 'Từ vựng', hanzi: '你好', pinyin: 'nǐ hǎo', meaning: 'Xin chào', ex_hanzi: '你好，很高兴认识你！', ex_pinyin: 'Nǐ hǎo, hěn gāoxìng rènshi nǐ!', ex_meaning: 'Xin chào, rất vui được làm quen với bạn!' },
+            { id: 'c-2', topic_id: 'local-1', card_type: 'Từ vựng', hanzi: '谢谢', pinyin: 'xièxie', meaning: 'Cảm ơn', ex_hanzi: '非常谢谢你的帮助。', ex_pinyin: 'Fēicháng xièxie nǐ de bāngzhù.', ex_meaning: 'Vô cùng cảm ơn sự giúp đỡ của bạn.' },
+            { id: 'c-3', topic_id: 'local-1', card_type: 'Câu giao tiếp', hanzi: '你好，很高兴认识你', pinyin: 'nǐ hǎo, hěn gāoxìng rènshi nǐ', meaning: 'Xin chào, rất vui được làm quen với bạn', ex_hanzi: '初次见面，你好，很高兴认识你！', ex_pinyin: 'Chūcì jiànmiàn, nǐ hǎo, hěn gāoxìng rènshi nǐ!', ex_meaning: 'Lần đầu gặp mặt, xin chào!' },
+            { id: 'c-4', topic_id: 'local-2', card_type: 'Câu giao tiếp', hanzi: '你叫什么名字', pinyin: 'nǐ jiào shénme míngzi', meaning: 'Bạn tên là gì?', ex_hanzi: '你好，请问你叫什么名字？', ex_pinyin: 'Nǐ hǎo, qǐngwèn nǐ jiào shénme míngzi?', ex_meaning: 'Xin chào, xin hỏi bạn tên là gì?' },
+            { id: 'c-5', topic_id: 'local-2', card_type: 'Câu giao tiếp', hanzi: '我听不懂', pinyin: 'wǒ tīng bù dǒng', meaning: 'Tôi nghe không hiểu', ex_hanzi: '不好意思，我听不懂，请再说一遍。', ex_pinyin: 'Bù hǎoyìsi, wǒ tīng bù dǒng, qǐng zài shuō yí biàn.', ex_meaning: 'Ngại quá, tôi nghe không hiểu, xin hãy nói lại.' }
+        ];
+
+        function sanitizeText(str) {
+            if (str === null || str === undefined) return '';
+            const div = document.createElement('div');
+            div.textContent = String(str).trim();
+            return div.textContent;
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const colors = {
+                success: 'bg-emerald-600 text-white',
+                error: 'bg-rose-600 text-white',
+                warning: 'bg-amber-600 text-white',
+                info: 'bg-slate-800 text-white dark:bg-slate-100 dark:text-slate-900'
+            };
+            toast.className = `pointer-events-auto px-4 py-3 rounded-2xl shadow-lg text-xs sm:text-sm font-semibold flex items-center gap-2 transition-all duration-300 ${colors[type] || colors.info}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(-8px)';
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+
+        function initSupabaseFromStorage() {
+            const url = DEFAULT_SUPABASE_URL.trim() || localStorage.getItem('hanngu_sb_url');
+            const key = DEFAULT_SUPABASE_ANON_KEY.trim() || localStorage.getItem('hanngu_sb_key');
+            if (url && key && url.startsWith('https://')) {
+                try {
+                    supabaseClient = window.supabase.createClient(url, key);
+                    document.getElementById('sb-url-input').value = url;
+                    document.getElementById('sb-key-input').value = key;
+                    updateDbStatusUI(true);
+                    return true;
+                } catch (e) {
+                    console.error('Lỗi khởi tạo Supabase:', e);
+                }
+            }
+            updateDbStatusUI(false);
+            return false;
+        }
+
+        function updateDbStatusUI(connected) {
+            const btn = document.getElementById('db-status-btn');
+            const dot = document.getElementById('db-status-dot');
+            const text = document.getElementById('db-status-text');
+            const banner = document.getElementById('setup-banner');
+
+            if (connected) {
+                btn.className = 'px-2.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 border transition-all bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800';
+                dot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
+                text.textContent = 'Supabase Online';
+                banner.classList.add('hidden');
+            } else {
+                btn.className = 'px-2.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 border transition-all bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800';
+                dot.className = 'w-2 h-2 rounded-full bg-amber-500';
+                text.textContent = 'Chưa nối Supabase';
+                banner.classList.remove('hidden');
+            }
+        }
+
+        async function saveSupabaseConfig() {
+            const url = document.getElementById('sb-url-input').value.trim();
+            const key = document.getElementById('sb-key-input').value.trim();
+            if (!url.startsWith('https://') || key.length < 20) {
+                showToast('Vui lòng nhập đúng định dạng Project URL và Anon Key!', 'error');
+                return;
+            }
+            localStorage.setItem('hanngu_sb_url', url);
+            localStorage.setItem('hanngu_sb_key', key);
+            supabaseClient = window.supabase.createClient(url, key);
+            updateDbStatusUI(true);
+            closeModal('supabase-modal');
+            showToast('Đang tải dữ liệu từ Supabase...', 'info');
+            await loadAllData();
+        }
+
+        async function disconnectSupabase() {
+            localStorage.removeItem('hanngu_sb_url');
+            localStorage.removeItem('hanngu_sb_key');
+            supabaseClient = null;
+            document.getElementById('sb-url-input').value = '';
+            document.getElementById('sb-key-input').value = '';
+            updateDbStatusUI(false);
+            closeModal('supabase-modal');
+            showToast('Đã ngắt kết nối Supabase, chuyển sang dữ liệu tạm.', 'warning');
+            await loadAllData();
+        }
+
+        async function loadAllData() {
+            if (supabaseClient) {
+                try {
+                    const [topicsRes, cardsRes] = await Promise.all([
+                        supabaseClient.from('topics').select('*').order('created_at', { ascending: true }),
+                        supabaseClient.from('cards').select('*').order('created_at', { ascending: true })
+                    ]);
+
+                    if (topicsRes.error) throw topicsRes.error;
+                    if (cardsRes.error) throw cardsRes.error;
+
+                    topics = topicsRes.data || [];
+                    cards = cardsRes.data || [];
+                    showToast('Đã đồng bộ dữ liệu từ Supabase!', 'success');
+                } catch (err) {
+                    console.error(err);
+                    showToast('Lỗi tải Supabase (kiểm tra lại URL/Key hoặc bảng SQL). Dùng tạm dữ liệu mẫu.', 'error');
+                    loadLocalFallback();
+                }
+            } else {
+                loadLocalFallback();
+            }
+
+            if (topics.length > 0) {
+                if (!currentTopicId || !topics.some(t => t.id === currentTopicId)) {
+                    currentTopicId = topics[0].id;
+                }
+            } else {
+                currentTopicId = null;
+            }
+            currentIndex = 0;
+            renderTopics();
+            renderCard();
+        }
+
+        function loadLocalFallback() {
+            const savedTopics = localStorage.getItem('hanngu_local_topics');
+            const savedCards = localStorage.getItem('hanngu_local_cards');
+            topics = savedTopics ? JSON.parse(savedTopics) : [...FALLBACK_TOPICS];
+            cards = savedCards ? JSON.parse(savedCards) : [...FALLBACK_CARDS];
+        }
+
+        function saveLocalFallback() {
+            if (!supabaseClient) {
+                localStorage.setItem('hanngu_local_topics', JSON.stringify(topics));
+                localStorage.setItem('hanngu_local_cards', JSON.stringify(cards));
+            }
+        }
+
+        function getFilteredCards() {
+            if (!currentTopicId) return [];
+            return cards.filter(c => {
+                const matchTopic = c.topic_id === currentTopicId;
+                const matchType = typeFilter === 'all' || c.card_type === typeFilter;
+                return matchTopic && matchType;
+            });
+        }
+
+        function currentCard() {
+            const list = getFilteredCards();
+            if (list.length === 0) return null;
+            if (currentIndex >= list.length) currentIndex = 0;
+            return list[currentIndex];
+        }
+
+        function renderTopics() {
+            const container = document.getElementById('topic-list');
+            container.innerHTML = '';
+
+            topics.forEach(topic => {
+                const isActive = topic.id === currentTopicId;
+                const count = cards.filter(c => c.topic_id === topic.id).length;
+                const btn = document.createElement('button');
+                btn.className = `px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold shrink-0 transition-all flex items-center gap-2 border ${
+                    isActive
+                        ? 'bg-rose-600 text-white border-rose-600 shadow-sm shadow-rose-500/20'
+                        : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-rose-300'
+                }`;
+                btn.onclick = () => {
+                    currentTopicId = topic.id;
+                    currentIndex = 0;
+                    isFlipped = false;
+                    renderTopics();
+                    renderCard();
+                };
+
+                const iconSpan = document.createElement('span');
+                iconSpan.textContent = topic.icon || '📚';
+                const titleSpan = document.createElement('span');
+                titleSpan.textContent = topic.title;
+                const countSpan = document.createElement('span');
+                countSpan.className = `text-[11px] px-1.5 py-0.5 rounded-full ${isActive ? 'bg-rose-500 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}`;
+                countSpan.textContent = count;
+
+                btn.append(iconSpan, titleSpan, countSpan);
+                container.appendChild(btn);
+            });
+
+            const activeTopic = topics.find(t => t.id === currentTopicId);
+            document.getElementById('current-topic-badge').textContent = activeTopic ? (activeTopic.icon || '📚') : '📚';
+            document.getElementById('current-topic-title').textContent = activeTopic ? activeTopic.title : 'Chưa có chủ đề';
+            document.getElementById('delete-topic-btn').style.display = activeTopic ? 'inline-block' : 'none';
+        }
+
+        function renderCard() {
+            const topicCards = cards.filter(c => c.topic_id === currentTopicId);
+            document.getElementById('total-count').textContent = topicCards.length;
+
+            const filtered = getFilteredCards();
+            const cardWrapper = document.getElementById('card-wrapper');
+            const emptyState = document.getElementById('empty-state');
+            const navControls = document.getElementById('nav-controls');
+
+            if (filtered.length === 0) {
+                cardWrapper.classList.add('hidden');
+                navControls.classList.add('hidden');
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            cardWrapper.classList.remove('hidden');
+            navControls.classList.remove('hidden');
+            emptyState.classList.add('hidden');
+
+            if (currentIndex >= filtered.length) currentIndex = 0;
+            if (currentIndex < 0) currentIndex = filtered.length - 1;
+
+            const card = filtered[currentIndex];
+            const showPinyin = document.getElementById('show-pinyin-toggle').checked;
+
+            const inner = document.getElementById('flashcard-inner');
+            inner.classList.toggle('rotate-y-180', isFlipped);
+            hideSpeechFeedback();
+
+            document.getElementById('front-type-badge').textContent = card.card_type || 'Từ vựng';
+            document.getElementById('card-counter').textContent = `${currentIndex + 1} / ${filtered.length}`;
+
+            const frontContent = document.getElementById('front-content');
+            frontContent.innerHTML = '';
+
+            if (studyMode === 'vi-to-zh') {
+                const hint = document.createElement('p');
+                hint.className = 'text-xs font-semibold uppercase tracking-wider text-rose-500 mb-2';
+                hint.textContent = 'Hãy nói câu/từ này bằng tiếng Trung:';
+
+                const meaningEl = document.createElement('div');
+                meaningEl.className = 'text-2xl sm:text-4xl font-extrabold text-slate-900 dark:text-white leading-snug px-2';
+                meaningEl.textContent = card.meaning;
+
+                frontContent.append(hint, meaningEl);
+            } else {
+                const hanziEl = document.createElement('div');
+                hanziEl.className = 'font-chinese text-4xl sm:text-6xl font-bold text-slate-900 dark:text-white tracking-wide mb-3';
+                hanziEl.textContent = card.hanzi;
+
+                frontContent.appendChild(hanziEl);
+
+                if (showPinyin) {
+                    const pinyinEl = document.createElement('div');
+                    pinyinEl.className = 'text-lg sm:text-xl font-medium text-rose-600 dark:text-rose-400 mb-2';
+                    pinyinEl.textContent = card.pinyin;
+                    frontContent.appendChild(pinyinEl);
+                }
+
+                const listenBtn = document.createElement('button');
+                listenBtn.className = 'mt-2 px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300 flex items-center gap-1.5';
+                listenBtn.innerHTML = '<i class="fa-solid fa-volume-high text-rose-500"></i> Nghe phát âm';
+                listenBtn.onclick = (e) => {
+                    e.stopPropagation();
+                    speakChinese(card.hanzi, 0.95);
+                };
+                frontContent.appendChild(listenBtn);
+            }
+
+            document.getElementById('back-hanzi').textContent = card.hanzi;
+            document.getElementById('back-pinyin').textContent = card.pinyin;
+            document.getElementById('back-meaning').textContent = card.meaning;
+
+            const exBox = document.getElementById('back-example-box');
+            if (card.ex_hanzi) {
+                exBox.classList.remove('hidden');
+                document.getElementById('back-ex-hanzi').textContent = card.ex_hanzi;
+                document.getElementById('back-ex-pinyin').textContent = card.ex_pinyin || '';
+                document.getElementById('back-ex-meaning').textContent = card.ex_meaning || '';
+            } else {
+                exBox.classList.add('hidden');
+            }
+        }
+
+        function setStudyMode(mode) {
+            studyMode = mode;
+            isFlipped = false;
+            const btnViZh = document.getElementById('mode-vi-zh');
+            const btnZhVi = document.getElementById('mode-zh-vi');
+            if (mode === 'vi-to-zh') {
+                btnViZh.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-rose-600 text-white shadow-sm flex items-center gap-1.5';
+                btnZhVi.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900 flex items-center gap-1.5';
+            } else {
+                btnZhVi.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-rose-600 text-white shadow-sm flex items-center gap-1.5';
+                btnViZh.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900 flex items-center gap-1.5';
+            }
+            renderCard();
+        }
+
+        function setTypeFilter(type) {
+            typeFilter = type;
+            currentIndex = 0;
+            isFlipped = false;
+            ['all', 'word', 'sentence'].forEach(key => {
+                const el = document.getElementById(`filter-${key}`);
+                el.className = 'px-2.5 py-1 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800';
+            });
+            const activeId = type === 'all' ? 'filter-all' : (type === 'Từ vựng' ? 'filter-word' : 'filter-sentence');
+            document.getElementById(activeId).className = 'px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-800 text-white dark:bg-slate-200 dark:text-slate-900';
+            renderCard();
+        }
+
+        function handleCardClick(e) {
+            if (e.target.closest('button')) return;
+            flipCard(!isFlipped);
+        }
+
+        function flipCard(state) {
+            isFlipped = state;
+            const inner = document.getElementById('flashcard-inner');
+            inner.classList.toggle('rotate-y-180', isFlipped);
+            if (isFlipped && currentCard()) {
+                speakChinese(currentCard().hanzi, 0.95);
+            }
+        }
+
+        function nextCard() {
+            const list = getFilteredCards();
+            if (list.length === 0) return;
+            isFlipped = false;
+            currentIndex = (currentIndex + 1) % list.length;
+            renderCard();
+        }
+
+        function prevCard() {
+            const list = getFilteredCards();
+            if (list.length === 0) return;
+            isFlipped = false;
+            currentIndex = (currentIndex - 1 + list.length) % list.length;
+            renderCard();
+        }
+
+        function shuffleCards() {
+            for (let i = cards.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [cards[i], cards[j]] = [cards[j], cards[i]];
+            }
+            currentIndex = 0;
+            isFlipped = false;
+            renderCard();
+            showToast('Đã trộn ngẫu nhiên thứ tự thẻ!', 'info');
+        }
+
+        function initSpeechRecognition() {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRecognition) return;
+
+            recognition = new SpeechRecognition();
+            recognition.lang = 'zh-CN';
+            recognition.interimResults = false;
+            recognition.maxAlternatives = 3;
+
+            recognition.onstart = () => {
+                isRecording = true;
+                const btn = document.getElementById('mic-btn');
+                btn.classList.add('recording-pulse', 'bg-red-600');
+                document.getElementById('mic-label').textContent = 'Đang nghe...';
+            };
+
+            recognition.onend = () => {
+                isRecording = false;
+                const btn = document.getElementById('mic-btn');
+                btn.classList.remove('recording-pulse', 'bg-red-600');
+                document.getElementById('mic-label').textContent = 'Đọc tiếng Trung';
+            };
+
+            recognition.onerror = (event) => {
+                isRecording = false;
+                if (event.error === 'no-speech') {
+                    showSpeechFeedback('Chưa nghe rõ giọng của bạn, hãy bấm micro và thử lại nhé!', 'warning');
+                } else if (event.error === 'not-allowed') {
+                    showSpeechFeedback('Trình duyệt đang chặn quyền Micro. Hãy cấp quyền Micro trên thanh địa chỉ!', 'error');
+                }
+            };
+
+            recognition.onresult = (event) => {
+                const results = Array.from(event.results[0]).map(r => r.transcript);
+                evaluateSpokenChinese(results);
+            };
+        }
+
+        async function ensureMicPermissionOnce() {
+            if (micPermissionGranted && micStream) return true;
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return true;
+            try {
+                micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                micPermissionGranted = true;
+                return true;
+            } catch (err) {
+                showSpeechFeedback('Trình duyệt đang chặn quyền Micro. Hãy cấp quyền Micro 1 lần trên thanh địa chỉ!', 'error');
+                return false;
+            }
+        }
+
+        async function toggleSpeechRecognition() {
+            if (!recognition) {
+                showToast('Trình duyệt của bạn chưa hỗ trợ nhận diện giọng nói. Hãy dùng Google Chrome hoặc Edge!', 'error');
+                return;
+            }
+            if (isRecording) {
+                recognition.stop();
+                return;
+            }
+
+            const allowed = await ensureMicPermissionOnce();
+            if (!allowed) return;
+
+            hideSpeechFeedback();
+            try {
+                recognition.start();
+            } catch (e) {
+                recognition.stop();
+            }
+        }
+
+        function cleanChinesePunctuation(str) {
+            return (str || '').replace(/[，。！？、；：“”‘’（）《》\s,.!?;:'"()\-]/g, '').trim();
+        }
+
+        function calculateSimilarity(target, spoken) {
+            const t = cleanChinesePunctuation(target);
+            const s = cleanChinesePunctuation(spoken);
+            if (!t || !s) return 0;
+            if (t === s) return 100;
+
+            let matches = 0;
+            const sChars = s.split('');
+            for (const ch of t) {
+                const idx = sChars.indexOf(ch);
+                if (idx !== -1) {
+                    matches++;
+                    sChars.splice(idx, 1);
+                }
+            }
+            return Math.round((matches / Math.max(t.length, s.length)) * 100);
+        }
+
+        function evaluateSpokenChinese(transcripts) {
+            const card = currentCard();
+            if (!card) return;
+
+            let bestScore = 0;
+            let bestText = transcripts[0] || '';
+
+            transcripts.forEach(text => {
+                const score = calculateSimilarity(card.hanzi, text);
+                if (score > bestScore) {
+                    bestScore = score;
+                    bestText = text;
+                }
+            });
+
+            if (bestScore >= 80) {
+                playBeep(true);
+                showSpeechFeedback(`Chính xác (${bestScore}%)! Bạn đọc: "${bestText}"`, 'success');
+                setTimeout(() => flipCard(true), 450);
+            } else {
+                playBeep(false);
+                triggerCardShake();
+                showSpeechFeedback(`Chưa khớp (${bestScore}%). Máy nghe được: "${bestText}". Hãy thử lại hoặc bấm Xem đáp án!`, 'error');
+            }
+        }
+
+        function triggerCardShake() {
+            const front = document.getElementById('card-front');
+            front.classList.remove('animate-card-shake', 'border-rose-500');
+            void front.offsetWidth;
+            front.classList.add('animate-card-shake', 'border-rose-500');
+            setTimeout(() => front.classList.remove('border-rose-500'), 1200);
+        }
+
+        function showSpeechFeedback(msg, type) {
+            const el = document.getElementById('speech-feedback');
+            el.classList.remove('hidden', 'bg-emerald-50', 'text-emerald-700', 'bg-rose-50', 'text-rose-700', 'bg-amber-50', 'text-amber-700');
+            if (type === 'success') el.classList.add('bg-emerald-50', 'text-emerald-700', 'dark:bg-emerald-950/70', 'dark:text-emerald-300');
+            else if (type === 'error') el.classList.add('bg-rose-50', 'text-rose-700', 'dark:bg-rose-950/70', 'dark:text-rose-300');
+            else el.classList.add('bg-amber-50', 'text-amber-700', 'dark:bg-amber-950/70', 'dark:text-amber-300');
+            el.textContent = msg;
+        }
+
+        function hideSpeechFeedback() {
+            document.getElementById('speech-feedback').classList.add('hidden');
+        }
+
+        function speakChinese(text, rate = 0.95) {
+            if (!text || !('speechSynthesis' in window)) return;
+            window.speechSynthesis.cancel();
+            const utter = new SpeechSynthesisUtterance(text);
+            utter.lang = 'zh-CN';
+            utter.rate = rate;
+            window.speechSynthesis.speak(utter);
+        }
+
+        function playBeep(isSuccess) {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(isSuccess ? 660 : 220, ctx.currentTime);
+                if (isSuccess) osc.frequency.setValueAtTime(880, ctx.currentTime + 0.1);
+                gain.gain.setValueAtTime(0.12, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
+                osc.start();
+                osc.stop(ctx.currentTime + 0.25);
+            } catch (e) {}
+        }
+
+        async function createNewTopic() {
+            const title = sanitizeText(document.getElementById('new-topic-title').value);
+            const icon = sanitizeText(document.getElementById('new-topic-icon').value) || '📚';
+            if (!title) {
+                showToast('Vui lòng nhập tên chủ đề!', 'warning');
+                return;
+            }
+
+            if (supabaseClient) {
+                const { data, error } = await supabaseClient.from('topics').insert([{ title, icon }]).select().single();
+                if (error) {
+                    showToast('Lỗi tạo chủ đề trên Supabase: ' + error.message, 'error');
+                    return;
+                }
+                topics.push(data);
+                currentTopicId = data.id;
+            } else {
+                const newTopic = { id: 'local-' + Date.now(), title, icon };
+                topics.push(newTopic);
+                currentTopicId = newTopic.id;
+                saveLocalFallback();
+            }
+
+            document.getElementById('new-topic-title').value = '';
+            closeModal('topic-modal');
+            renderTopics();
+            renderCard();
+            showToast(`Đã tạo chủ đề "${title}"!`, 'success');
+        }
+
+        async function confirmDeleteTopic() {
+            const activeTopic = topics.find(t => t.id === currentTopicId);
+            if (!activeTopic) return;
+            if (!confirm(`Bạn có chắc muốn xóa chủ đề "${activeTopic.title}" và toàn bộ thẻ bên trong?`)) return;
+
+            if (supabaseClient) {
+                const { error } = await supabaseClient.from('topics').delete().eq('id', activeTopic.id);
+                if (error) {
+                    showToast('Lỗi xóa chủ đề: ' + error.message, 'error');
+                    return;
+                }
+            }
+
+            topics = topics.filter(t => t.id !== activeTopic.id);
+            cards = cards.filter(c => c.topic_id !== activeTopic.id);
+            saveLocalFallback();
+            currentTopicId = topics.length > 0 ? topics[0].id : null;
+            currentIndex = 0;
+            renderTopics();
+            renderCard();
+            showToast('Đã xóa chủ đề!', 'info');
+        }
+
+        function openAddCardModal() {
+            if (topics.length === 0) {
+                showToast('Hãy tạo ít nhất 1 chủ đề trước khi thêm thẻ!', 'warning');
+                openModal('topic-modal');
+                return;
+            }
+            const select = document.getElementById('card-topic-select');
+            select.innerHTML = '';
+            topics.forEach(t => {
+                const opt = document.createElement('option');
+                opt.value = t.id;
+                opt.textContent = `${t.icon || '📚'} ${t.title}`;
+                if (t.id === currentTopicId) opt.selected = true;
+                select.appendChild(opt);
+            });
+            openModal('add-card-modal');
+        }
+
+        async function saveNewCard() {
+            const topic_id = document.getElementById('card-topic-select').value;
+            const card_type = document.getElementById('card-type-select').value;
+            const hanzi = sanitizeText(document.getElementById('card-hanzi-input').value);
+            const pinyin = sanitizeText(document.getElementById('card-pinyin-input').value);
+            const meaning = sanitizeText(document.getElementById('card-meaning-input').value);
+            const ex_hanzi = sanitizeText(document.getElementById('card-ex-hanzi-input').value);
+            const ex_pinyin = sanitizeText(document.getElementById('card-ex-pinyin-input').value);
+            const ex_meaning = sanitizeText(document.getElementById('card-ex-meaning-input').value);
+
+            if (!hanzi || !pinyin || !meaning) {
+                showToast('Vui lòng nhập đầy đủ Chữ Hán, Pinyin và Nghĩa tiếng Việt!', 'warning');
+                return;
+            }
+
+            const payload = { topic_id, card_type, hanzi, pinyin, meaning, ex_hanzi, ex_pinyin, ex_meaning };
+
+            if (supabaseClient) {
+                const { data, error } = await supabaseClient.from('cards').insert([payload]).select().single();
+                if (error) {
+                    showToast('Lỗi lưu thẻ lên Supabase: ' + error.message, 'error');
+                    return;
+                }
+                cards.push(data);
+            } else {
+                cards.push({ id: 'c-' + Date.now(), ...payload });
+                saveLocalFallback();
+            }
+
+            ['card-hanzi-input', 'card-pinyin-input', 'card-meaning-input', 'card-ex-hanzi-input', 'card-ex-pinyin-input', 'card-ex-meaning-input'].forEach(id => {
+                document.getElementById(id).value = '';
+            });
+            closeModal('add-card-modal');
+            currentTopicId = topic_id;
+            renderTopics();
+            renderCard();
+            showToast('Đã thêm thẻ mới thành công!', 'success');
+        }
+
+        async function deleteCurrentCard(e) {
+            e.stopPropagation();
+            const card = currentCard();
+            if (!card) return;
+            if (!confirm(`Xóa thẻ "${card.hanzi} - ${card.meaning}"?`)) return;
+
+            if (supabaseClient) {
+                const { error } = await supabaseClient.from('cards').delete().eq('id', card.id);
+                if (error) {
+                    showToast('Lỗi xóa thẻ: ' + error.message, 'error');
+                    return;
+                }
+            }
+
+            cards = cards.filter(c => c.id !== card.id);
+            saveLocalFallback();
+            renderTopics();
+            renderCard();
+            showToast('Đã xóa thẻ!', 'info');
+        }
+
+        function downloadExcelTemplate() {
+            const sampleRows = [
+                {
+                    'Chủ đề': 'Chào hỏi cơ bản',
+                    'Loại thẻ': 'Từ vựng',
+                    'Chữ Hán': '早上好',
+                    'Pinyin': 'zǎoshang hǎo',
+                    'Nghĩa tiếng Việt': 'Chào buổi sáng',
+                    'Câu ví dụ (Hán)': '老师，早上好！',
+                    'Pinyin ví dụ': 'Lǎoshī, zǎoshang hǎo!',
+                    'Nghĩa ví dụ': 'Chào buổi sáng thầy/cô giáo!'
+                },
+                {
+                    'Chủ đề': 'Du lịch & Mua sắm',
+                    'Loại thẻ': 'Câu giao tiếp',
+                    'Chữ Hán': '这个多少钱',
+                    'Pinyin': 'zhège duōshao qián',
+                    'Nghĩa tiếng Việt': 'Cái này bao nhiêu tiền?',
+                    'Câu ví dụ (Hán)': '老板，请问这个多少钱？',
+                    'Pinyin ví dụ': 'Lǎobǎn, qǐngwèn zhège duōshao qián?',
+                    'Nghĩa ví dụ': 'Ông chủ ơi, xin hỏi cái này bao nhiêu tiền?'
+                }
+            ];
+            const ws = XLSX.utils.json_to_sheet(sampleRows);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Mau_Tu_Vung_Tieng_Trung');
+            XLSX.writeFile(wb, 'HanNgu_PhanXa_File_Mau.xlsx');
+            showToast('Đã tải xuống file Excel mẫu!', 'success');
+        }
+
+        function handleExcelUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+                    const rows = XLSX.utils.sheet_to_json(firstSheet);
+
+                    pendingExcelRows = rows.map(r => ({
+                        topicTitle: sanitizeText(r['Chủ đề'] || r['Chu de'] || 'Chủ đề chung'),
+                        card_type: sanitizeText(r['Loại thẻ'] || r['Loai the'] || 'Từ vựng') === 'Câu giao tiếp' ? 'Câu giao tiếp' : 'Từ vựng',
+                        hanzi: sanitizeText(r['Chữ Hán'] || r['Chu Han'] || ''),
+                        pinyin: sanitizeText(r['Pinyin'] || ''),
+                        meaning: sanitizeText(r['Nghĩa tiếng Việt'] || r['Nghia tieng Viet'] || ''),
+                        ex_hanzi: sanitizeText(r['Câu ví dụ (Hán)'] || r['Cau vi du'] || ''),
+                        ex_pinyin: sanitizeText(r['Pinyin ví dụ'] || ''),
+                        ex_meaning: sanitizeText(r['Nghĩa ví dụ'] || '')
+                    })).filter(item => item.hanzi && item.meaning);
+
+                    if (pendingExcelRows.length === 0) {
+                        showToast('Không tìm thấy dòng hợp lệ (cần có cột Chữ Hán và Nghĩa tiếng Việt)!', 'error');
+                        return;
+                    }
+
+                    document.getElementById('excel-preview-count').textContent = pendingExcelRows.length;
+                    const tbody = document.getElementById('excel-preview-body');
+                    tbody.innerHTML = '';
+                    pendingExcelRows.slice(0, 15).forEach(row => {
+                        const tr = document.createElement('tr');
+                        tr.innerHTML = `<td class="p-2 font-medium">${row.topicTitle}</td><td class="p-2">${row.card_type}</td><td class="p-2 font-chinese">${row.hanzi}</td><td class="p-2">${row.meaning}</td>`;
+                        tbody.appendChild(tr);
+                    });
+                    document.getElementById('excel-preview-section').classList.remove('hidden');
+                } catch (err) {
+                    showToast('Lỗi đọc file Excel: ' + err.message, 'error');
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        async function confirmImportExcel() {
+            if (pendingExcelRows.length === 0) return;
+            const btn = document.getElementById('confirm-excel-btn');
+            btn.disabled = true;
+            btn.textContent = 'Đang nhập dữ liệu...';
+
+            try {
+                const uniqueTopicNames = [...new Set(pendingExcelRows.map(r => r.topicTitle))];
+                for (const name of uniqueTopicNames) {
+                    const exists = topics.find(t => t.title.toLowerCase() === name.toLowerCase());
+                    if (!exists) {
+                        if (supabaseClient) {
+                            const { data, error } = await supabaseClient.from('topics').insert([{ title: name, icon: '📑' }]).select().single();
+                            if (!error && data) topics.push(data);
+                        } else {
+                            topics.push({ id: 'local-' + Date.now() + Math.random(), title: name, icon: '📑' });
+                        }
+                    }
+                }
+
+                const cardsToInsert = pendingExcelRows.map(r => {
+                    const topicObj = topics.find(t => t.title.toLowerCase() === r.topicTitle.toLowerCase()) || topics[0];
+                    return {
+                        topic_id: topicObj.id,
+                        card_type: r.card_type,
+                        hanzi: r.hanzi,
+                        pinyin: r.pinyin,
+                        meaning: r.meaning,
+                        ex_hanzi: r.ex_hanzi,
+                        ex_pinyin: r.ex_pinyin,
+                        ex_meaning: r.ex_meaning
+                    };
+                });
+
+                if (supabaseClient) {
+                    const { data, error } = await supabaseClient.from('cards').insert(cardsToInsert).select();
+                    if (error) throw error;
+                    if (data) cards.push(...data);
+                } else {
+                    cardsToInsert.forEach((c, idx) => cards.push({ id: 'c-' + Date.now() + '-' + idx, ...c }));
+                    saveLocalFallback();
+                }
+
+                showToast(`Đã nhập thành công ${cardsToInsert.length} thẻ từ Excel!`, 'success');
+                pendingExcelRows = [];
+                document.getElementById('excel-preview-section').classList.add('hidden');
+                document.getElementById('excel-file-input').value = '';
+                closeModal('excel-modal');
+                if (topics.length > 0 && !currentTopicId) currentTopicId = topics[0].id;
+                renderTopics();
+                renderCard();
+            } catch (err) {
+                showToast('Lỗi khi lưu dữ liệu Excel: ' + err.message, 'error');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Xác nhận nhập dữ liệu';
+            }
+        }
+
+        function exportCurrentDataToExcel() {
+            if (cards.length === 0) {
+                showToast('Chưa có dữ liệu để xuất!', 'warning');
+                return;
+            }
+            const rows = cards.map(c => {
+                const topic = topics.find(t => t.id === c.topic_id);
+                return {
+                    'Chủ đề': topic ? topic.title : 'Khác',
+                    'Loại thẻ': c.card_type,
+                    'Chữ Hán': c.hanzi,
+                    'Pinyin': c.pinyin,
+                    'Nghĩa tiếng Việt': c.meaning,
+                    'Câu ví dụ (Hán)': c.ex_hanzi || '',
+                    'Pinyin ví dụ': c.ex_pinyin || '',
+                    'Nghĩa ví dụ': c.ex_meaning || ''
+                };
+            });
+            const ws = XLSX.utils.json_to_sheet(rows);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Du_Lieu_HanNgu');
+            XLSX.writeFile(wb, 'HanNgu_PhanXa_Export.xlsx');
+            showToast('Đã xuất toàn bộ dữ liệu ra file Excel!', 'success');
+        }
+
+        function openModal(id) {
+            document.getElementById(id).classList.remove('hidden');
+        }
+        function closeModal(id) {
+            document.getElementById(id).classList.add('hidden');
+        }
+
+        function toggleDarkMode() {
+            const isDark = document.documentElement.classList.toggle('dark');
+            localStorage.setItem('hanngu_dark_mode', isDark ? '1' : '0');
+            document.getElementById('theme-icon').className = isDark ? 'fa-solid fa-sun text-amber-400' : 'fa-solid fa-moon';
+        }
+
+        function initTheme() {
+            if (localStorage.getItem('hanngu_dark_mode') === '1') {
+                document.documentElement.classList.add('dark');
+                document.getElementById('theme-icon').className = 'fa-solid fa-sun text-amber-400';
+            }
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+            if (e.code === 'Space') {
+                e.preventDefault();
+                flipCard(!isFlipped);
+            } else if (e.code === 'ArrowRight') {
+                nextCard();
+            } else if (e.code === 'ArrowLeft') {
+                prevCard();
+            }
+        });
+
+        window.addEventListener('DOMContentLoaded', async () => {
+            initTheme();
+            initSpeechRecognition();
+            initSupabaseFromStorage();
+            await loadAllData();
+        });
+    </script>
+</body>
+</html>
