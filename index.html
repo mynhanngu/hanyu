@@ -269,15 +269,22 @@
                                 <p id="back-ex-meaning" class="text-xs text-slate-600 dark:text-slate-400 mt-0.5"></p>
                             </div>
                         </div>
+
+                        <div class="pt-2 flex justify-center" onclick="event.stopPropagation()">
+                            <button onclick="nextCard()" class="w-full sm:w-auto px-6 py-2.5 rounded-xl font-semibold text-sm transition-all flex items-center justify-center gap-2 bg-rose-600 hover:bg-rose-700 text-white shadow-sm">
+                                <span>Tiếp tục thẻ kế tiếp</span>
+                                <i class="fa-solid fa-arrow-right"></i>
+                            </button>
+                        </div>
                     </div>
                 </div>
             </div>
 
-            <div id="nav-controls" class="relative z-20 flex items-center justify-center gap-4 mt-7 pt-1">
-                <button type="button" onclick="prevCard()" class="px-5 py-2.5 rounded-2xl bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 font-semibold text-sm shadow-sm transition-all flex items-center gap-2 cursor-pointer">
+            <div id="nav-controls" class="flex items-center justify-center gap-4 mt-5">
+                <button onclick="prevCard()" class="px-5 py-2.5 rounded-2xl bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 font-semibold text-sm shadow-sm transition-all flex items-center gap-2">
                     <i class="fa-solid fa-arrow-left"></i> Thẻ trước
                 </button>
-                <button type="button" onclick="nextCard()" class="px-5 py-2.5 rounded-2xl bg-slate-900 dark:bg-slate-100 hover:bg-slate-800 dark:hover:bg-white text-white dark:text-slate-900 font-semibold text-sm shadow-sm transition-all flex items-center gap-2 cursor-pointer">
+                <button onclick="nextCard()" class="px-5 py-2.5 rounded-2xl bg-slate-900 dark:bg-slate-100 hover:bg-slate-800 dark:hover:bg-white text-white dark:text-slate-900 font-semibold text-sm shadow-sm transition-all flex items-center gap-2">
                     Thẻ tiếp <i class="fa-solid fa-arrow-right"></i>
                 </button>
             </div>
@@ -473,8 +480,6 @@
         let pendingExcelRows = [];
         let recognition = null;
         let isRecording = false;
-        let micStream = null;
-        let micPermissionGranted = false;
 
         const FALLBACK_TOPICS = [
             { id: 'local-1', title: 'Chào hỏi cơ bản', icon: '👋' },
@@ -875,37 +880,20 @@
             };
         }
 
-        async function ensureMicPermissionOnce() {
-            if (micPermissionGranted && micStream) return true;
-            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return true;
-            try {
-                micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-                micPermissionGranted = true;
-                return true;
-            } catch (err) {
-                showSpeechFeedback('Trình duyệt đang chặn quyền Micro. Hãy cấp quyền Micro 1 lần trên thanh địa chỉ!', 'error');
-                return false;
-            }
-        }
-
-        async function toggleSpeechRecognition() {
+        function toggleSpeechRecognition() {
             if (!recognition) {
                 showToast('Trình duyệt của bạn chưa hỗ trợ nhận diện giọng nói. Hãy dùng Google Chrome hoặc Edge!', 'error');
                 return;
             }
             if (isRecording) {
                 recognition.stop();
-                return;
-            }
-
-            const allowed = await ensureMicPermissionOnce();
-            if (!allowed) return;
-
-            hideSpeechFeedback();
-            try {
-                recognition.start();
-            } catch (e) {
-                recognition.stop();
+            } else {
+                hideSpeechFeedback();
+                try {
+                    recognition.start();
+                } catch (e) {
+                    recognition.stop();
+                }
             }
         }
 
