@@ -246,14 +246,6 @@
                             </div>
 
                             <div id="speech-feedback" class="hidden w-full rounded-xl px-3 py-2 text-[11px] sm:text-sm text-center font-medium transition-all"></div>
-
-                            <!-- Ô nhập khẩu ngữ dự phòng (dùng Micro của bàn phím Baidu/Sogou/Google) -->
-                            <div id="voice-keyboard-fallback" class="hidden w-full flex items-center gap-1.5 pt-0.5">
-                                <input type="text" id="voice-keyboard-input" placeholder="Bấm Micro trên bàn phím để đọc..." class="flex-1 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-rose-300 dark:border-rose-700 text-xs sm:text-sm font-chinese focus:outline-none focus:border-rose-500" onkeydown="if(event.key==='Enter') submitKeyboardVoice('main')">
-                                <button type="button" onclick="submitKeyboardVoice('main')" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shrink-0">
-                                    Kiểm tra
-                                </button>
-                            </div>
                         </div>
                     </div>
 
@@ -317,13 +309,6 @@
                                     </button>
                                 </div>
                                 <div id="ex-speech-feedback" class="hidden mt-2 rounded-lg px-2.5 py-1.5 text-[11px] font-medium"></div>
-
-                                <div id="ex-voice-keyboard-fallback" class="hidden mt-2 flex items-center gap-1.5">
-                                    <input type="text" id="ex-voice-keyboard-input" placeholder="Bấm Micro bàn phím đọc câu ví dụ..." class="flex-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-700 text-xs font-chinese focus:outline-none" onkeydown="if(event.key==='Enter') submitKeyboardVoice('example')">
-                                    <button type="button" onclick="submitKeyboardVoice('example')" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold shrink-0">
-                                        Kiểm tra
-                                    </button>
-                                </div>
                             </div>
                         </div>
                     </div>
@@ -354,22 +339,22 @@
                             <div id="writing-char-tabs" class="flex flex-wrap items-center justify-center gap-1.5 mb-2.5"></div>
 
                             <div class="relative flex items-center justify-center">
-                                <div class="relative w-[185px] h-[185px] sm:w-[205px] sm:h-[205px] bg-white rounded-2xl border-2 border-indigo-200 dark:border-indigo-700 shadow-inner overflow-hidden select-none" style="touch-action: none;">
-                                    <!-- Lớp 1 (Dưới): Chạy animation hướng dẫn từng nét liên tục, không chặn thao tác -->
-                                    <div id="hanzi-writer-guide" class="absolute inset-0 pointer-events-none"></div>
-                                    <!-- Lớp 2 (Trên): Lớp tương tác vẽ tay trực tiếp của người dùng -->
-                                    <div id="hanzi-writer-target" class="absolute inset-0"></div>
+                                <div class="relative w-[195px] h-[195px] sm:w-[215px] sm:h-[215px] bg-white rounded-2xl border-2 border-indigo-200 dark:border-indigo-700 shadow-inner overflow-hidden select-none" style="touch-action: none;">
+                                    <div id="hanzi-writer-target" class="w-full h-full"></div>
                                 </div>
                             </div>
 
                             <div class="flex items-center justify-center gap-2 mt-2.5">
+                                <button type="button" onclick="replayCurrentWritingStroke()" class="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300 text-xs font-semibold flex items-center gap-1.5 transition-colors">
+                                    <i class="fa-solid fa-play"></i> Xem nét đang viết
+                                </button>
                                 <button type="button" onclick="loadWritingChar(writingCharIndex)" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center gap-1.5 transition-colors">
                                     <i class="fa-solid fa-rotate-right"></i> Viết lại
                                 </button>
                             </div>
 
                             <p id="writing-status-text" class="mt-1.5 text-[11px] sm:text-xs font-semibold text-indigo-600 dark:text-indigo-400 text-center">
-                                Vẽ đè theo nét hướng dẫn
+                                Tô theo nét chữ hiển thị trên khung
                             </p>
                         </div>
                     </div>
@@ -613,84 +598,100 @@
         let writingChars = [];
         let writingCharIndex = 0;
         let hanziWriterInstance = null;
-        let hanziGuideInstance = null;
-        let guideLoopTimer = null;
         let currentGuideStroke = 0;
         let activeWritingSessionId = 0;
         let pinnedTopicIds = JSON.parse(localStorage.getItem('hanngu_pinned_topics') || '[]');
         let topicProgressMap = JSON.parse(localStorage.getItem('hanngu_progress_by_topic') || '{}');
+        let pendingDeleteAction = null;
 
         let recognition = null;
         let isRecording = false;
         let recordingTarget = 'main';
         let lastInterimTranscripts = [];
-        const SPEECH_LANG_CANDIDATES = ['zh-CN', 'cmn-Hans-CN', 'zh-Hans-CN', 'zh'];
         let speechLangIndex = 0;
         let receivedAnySpeechResult = false;
+        const SPEECH_LANG_CANDIDATES = ['zh-CN', 'cmn-Hans-CN', 'zh-Hans-CN', 'zh'];
 
         const FALLBACK_TOPICS = [
             { id: 'local-1', title: 'Chào hỏi cơ bản', icon: '👋' },
             { id: 'local-2', title: 'Giao tiếp hàng ngày', icon: '💬' }
         ];
+
         const FALLBACK_CARDS = [
             { id: 'c-1', topic_id: 'local-1', card_type: 'Từ vựng', hanzi: '你好', pinyin: 'nǐ hǎo', meaning: 'Xin chào', ex_hanzi: '你好，很高兴认识你！', ex_pinyin: 'Nǐ hǎo, hěn gāoxìng rènshi nǐ!', ex_meaning: 'Xin chào, rất vui được làm quen với bạn!' },
             { id: 'c-2', topic_id: 'local-1', card_type: 'Từ vựng', hanzi: '谢谢', pinyin: 'xièxie', meaning: 'Cảm ơn', ex_hanzi: '非常谢谢你的帮助。', ex_pinyin: 'Fēicháng xièxie nǐ de bāngzhù.', ex_meaning: 'Vô cùng cảm ơn sự giúp đỡ của bạn.' },
-            { id: 'c-3', topic_id: 'local-1', card_type: 'Câu giao tiếp', hanzi: '你好，很高兴认识你', pinyin: 'nǐ hǎo, hěn gāoxìng rènshi nǐ', meaning: 'Xin chào, rất vui được làm quen với bạn', ex_hanzi: '初次见面，你好，很高兴认识你！', ex_pinyin: 'Chūcì jiànmiàn, nǐ hǎo, hěn gāoxìng rènshi nǐ!', ex_meaning: 'Lần đầu gặp mặt, xin chào!' },
-            { id: 'c-4', topic_id: 'local-2', card_type: 'Câu giao tiếp', hanzi: '你叫什么名字', pinyin: 'nǐ jiào shénme míngzi', meaning: 'Bạn tên là gì?', ex_hanzi: '你好，请问你叫什么名字？', ex_pinyin: 'Nǐ hǎo, qǐngwèn nǐ jiào shénme míngzi?', ex_meaning: 'Xin chào, xin hỏi bạn tên là gì?' },
-            { id: 'c-5', topic_id: 'local-2', card_type: 'Câu giao tiếp', hanzi: '我听不懂', pinyin: 'wǒ tīng bù dǒng', meaning: 'Tôi nghe không hiểu', ex_hanzi: '不好意思，我听不懂，请再说一遍。', ex_pinyin: 'Bù hǎoyìsi, wǒ tīng bù dǒng, qǐng zài shuō yí biàn.', ex_meaning: 'Ngại quá, tôi nghe không hiểu, xin hãy nói lại.' }
+            { id: 'c-3', topic_id: 'local-1', card_type: 'Câu giao tiếp', hanzi: '你好，很高兴认识你', pinyin: 'nǐ hǎo, hěn gāoxìng rènshi nǐ', meaning: 'Xin chào, rất vui được làm quen với bạn', ex_hanzi: '初次见面，你好，很高兴认识你！', ex_pinyin: 'Chūcì jiànmiàn, nǐ hǎo, hěn gāoxìng rènshi nǐ!', ex_meaning: 'Lần đầu gặp mặt, xin chào, rất vui được quen bạn!' },
+            { id: 'c-4', topic_id: 'local-1', card_type: 'Từ vựng', hanzi: '对不起', pinyin: 'duìbuqǐ', meaning: 'Xin lỗi', ex_hanzi: '对不起，我来晚了。', ex_pinyin: 'Duìbuqǐ, wǒ lái wǎn le.', ex_meaning: 'Xin lỗi, tôi đến muộn rồi.' },
+            { id: 'c-5', topic_id: 'local-2', card_type: 'Câu giao tiếp', hanzi: '你叫什么名字', pinyin: 'nǐ jiào shénme míngzi', meaning: 'Bạn tên là gì?', ex_hanzi: '你好，请问你叫什么名字？', ex_pinyin: 'Nǐ hǎo, qǐngwèn nǐ jiào shénme míngzi?', ex_meaning: 'Xin chào, xin hỏi bạn tên là gì?' },
+            { id: 'c-6', topic_id: 'local-2', card_type: 'Câu giao tiếp', hanzi: '我听不懂', pinyin: 'wǒ tīng bù dǒng', meaning: 'Tôi nghe không hiểu', ex_hanzi: '不好意思，我听不懂，请再说一遍。', ex_pinyin: 'Bù hǎoyìsi, wǒ tīng bù dǒng, qǐng zài shuō yí biàn.', ex_meaning: 'Ngại quá, tôi nghe không hiểu, xin hãy nói lại một lần nữa.' }
         ];
 
-        function sanitizeText(str) {
-            if (str === null || str === undefined) return '';
-            const div = document.createElement('div');
-            div.textContent = String(str).trim();
-            return div.textContent;
-        }
+        window.addEventListener('DOMContentLoaded', () => {
+            initTheme();
+            initSpeechRecognition();
+            initSupabaseFromStorage();
+            loadAllData();
+        });
 
         function showToast() {
-            // Đã gỡ bỏ thông báo nổi ở góc màn hình theo yêu cầu
+            // Đã tắt hoàn toàn thông báo nổi ở góc màn hình
         }
 
-        function openConfirmDelete(title, message, onConfirm) {
-            const titleEl = document.getElementById('confirm-delete-title');
-            const msgEl = document.getElementById('confirm-delete-message');
-            const actionBtn = document.getElementById('confirm-delete-action-btn');
-            if (!titleEl || !msgEl || !actionBtn) return;
+        function initTheme() {
+            const saved = localStorage.getItem('hanngu_theme');
+            if (saved === 'dark' || (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                document.documentElement.classList.add('dark');
+                document.getElementById('theme-icon').className = 'fa-solid fa-sun text-amber-400';
+            }
+        }
 
-            titleEl.textContent = title;
-            msgEl.textContent = message;
+        function toggleDarkMode() {
+            const isDark = document.documentElement.classList.toggle('dark');
+            localStorage.setItem('hanngu_theme', isDark ? 'dark' : 'light');
+            document.getElementById('theme-icon').className = isDark ? 'fa-solid fa-sun text-amber-400' : 'fa-solid fa-moon';
+        }
+
+        function openModal(id) {
+            document.getElementById(id).classList.remove('hidden');
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).classList.add('hidden');
+        }
+
+        function openConfirmDeleteModal(title, message, onConfirm) {
+            document.getElementById('confirm-delete-title').textContent = title;
+            document.getElementById('confirm-delete-message').textContent = message;
+            pendingDeleteAction = onConfirm;
+            const actionBtn = document.getElementById('confirm-delete-action-btn');
             actionBtn.onclick = async () => {
-                actionBtn.disabled = true;
-                actionBtn.textContent = 'Đang xóa...';
-                try {
-                    await onConfirm();
-                } finally {
-                    actionBtn.disabled = false;
-                    actionBtn.textContent = 'Xóa ngay';
-                    closeModal('confirm-delete-modal');
+                closeModal('confirm-delete-modal');
+                if (typeof pendingDeleteAction === 'function') {
+                    const fn = pendingDeleteAction;
+                    pendingDeleteAction = null;
+                    await fn();
                 }
             };
             openModal('confirm-delete-modal');
         }
 
         function initSupabaseFromStorage() {
-            const url = DEFAULT_SUPABASE_URL.trim() || localStorage.getItem('hanngu_sb_url');
-            const key = DEFAULT_SUPABASE_ANON_KEY.trim() || localStorage.getItem('hanngu_sb_key');
-            if (url && key && url.startsWith('https://')) {
+            const savedUrl = localStorage.getItem('hanngu_sb_url') || DEFAULT_SUPABASE_URL;
+            const savedKey = localStorage.getItem('hanngu_sb_key') || DEFAULT_SUPABASE_ANON_KEY;
+
+            if (savedUrl && savedKey) {
+                document.getElementById('sb-url-input').value = savedUrl;
+                document.getElementById('sb-key-input').value = savedKey;
                 try {
-                    supabaseClient = window.supabase.createClient(url, key);
-                    const urlInput = document.getElementById('sb-url-input');
-                    const keyInput = document.getElementById('sb-key-input');
-                    if (urlInput) urlInput.value = url;
-                    if (keyInput) keyInput.value = key;
+                    supabaseClient = window.supabase.createClient(savedUrl, savedKey);
                     updateDbStatusUI(true);
-                    return true;
                 } catch (e) {
                     console.error('Lỗi khởi tạo Supabase:', e);
+                    updateDbStatusUI(false);
                 }
+            } else {
+                updateDbStatusUI(false);
             }
-            updateDbStatusUI(false);
-            return false;
         }
 
         function updateDbStatusUI(connected) {
@@ -699,163 +700,154 @@
             if (!btn || !dot) return;
 
             if (connected) {
+                btn.title = 'Đã kết nối Supabase (Bấm để xem cấu hình)';
                 dot.className = 'w-2 h-2 rounded-full bg-emerald-500 block';
-                btn.title = 'Đã kết nối Supabase';
             } else {
-                dot.className = 'w-2 h-2 rounded-full bg-rose-500 block';
                 btn.title = 'Chưa kết nối Supabase (Bấm để cấu hình)';
+                dot.className = 'w-2 h-2 rounded-full bg-rose-500 block';
             }
         }
 
         async function saveSupabaseConfig() {
             const url = document.getElementById('sb-url-input').value.trim();
             const key = document.getElementById('sb-key-input').value.trim();
-            if (!url.startsWith('https://') || key.length < 20) {
-                showToast('Vui lòng nhập đúng định dạng Project URL và Anon Key!', 'error');
-                return;
+            if (!url || !key) return;
+
+            try {
+                supabaseClient = window.supabase.createClient(url, key);
+                localStorage.setItem('hanngu_sb_url', url);
+                localStorage.setItem('hanngu_sb_key', key);
+                updateDbStatusUI(true);
+                closeModal('supabase-modal');
+                await loadAllData();
+            } catch (err) {
+                console.error(err);
+                updateDbStatusUI(false);
             }
-            localStorage.setItem('hanngu_sb_url', url);
-            localStorage.setItem('hanngu_sb_key', key);
-            supabaseClient = window.supabase.createClient(url, key);
-            updateDbStatusUI(true);
-            closeModal('supabase-modal');
-            await loadAllData();
         }
 
-        async function disconnectSupabase() {
+        function disconnectSupabase() {
             localStorage.removeItem('hanngu_sb_url');
             localStorage.removeItem('hanngu_sb_key');
             supabaseClient = null;
-            document.getElementById('sb-url-input').value = '';
-            document.getElementById('sb-key-input').value = '';
             updateDbStatusUI(false);
             closeModal('supabase-modal');
-            showToast('Đã ngắt kết nối Supabase, chuyển sang dữ liệu tạm.', 'warning');
-            await loadAllData();
+            loadLocalFallbackData();
+        }
+
+        async function loadAllData() {
+            if (!supabaseClient) {
+                loadLocalFallbackData();
+                return;
+            }
+
+            try {
+                const [topicsRes, cardsRes] = await Promise.all([
+                    supabaseClient.from('topics').select('*').order('created_at', { ascending: true }),
+                    supabaseClient.from('cards').select('*').order('created_at', { ascending: true })
+                ]);
+
+                if (topicsRes.error) throw topicsRes.error;
+                if (cardsRes.error) throw cardsRes.error;
+
+                topics = topicsRes.data || [];
+                cards = cardsRes.data || [];
+
+                if (topics.length === 0) {
+                    topics = [...FALLBACK_TOPICS];
+                    cards = [...FALLBACK_CARDS];
+                }
+
+                updateDbStatusUI(true);
+                restoreSavedTopicAndProgress();
+                renderTopics();
+                renderCard();
+            } catch (err) {
+                console.error('Lỗi tải dữ liệu Supabase:', err);
+                updateDbStatusUI(false);
+                loadLocalFallbackData();
+            }
+        }
+
+        function loadLocalFallbackData() {
+            const localTopics = localStorage.getItem('hanngu_local_topics');
+            const localCards = localStorage.getItem('hanngu_local_cards');
+
+            topics = localTopics ? JSON.parse(localTopics) : [...FALLBACK_TOPICS];
+            cards = localCards ? JSON.parse(localCards) : [...FALLBACK_CARDS];
+
+            restoreSavedTopicAndProgress();
+            renderTopics();
+            renderCard();
+        }
+
+        function saveToLocalCache() {
+            localStorage.setItem('hanngu_local_topics', JSON.stringify(topics));
+            localStorage.setItem('hanngu_local_cards', JSON.stringify(cards));
         }
 
         function saveTopicProgress() {
             if (!currentTopicId) return;
             localStorage.setItem('hanngu_last_topic_id', String(currentTopicId));
-            topicProgressMap[currentTopicId] = currentIndex;
+            topicProgressMap[String(currentTopicId)] = currentIndex;
             localStorage.setItem('hanngu_progress_by_topic', JSON.stringify(topicProgressMap));
         }
 
-        function restoreTopicProgress(topicId) {
-            if (!topicId) {
-                currentIndex = 0;
-                return;
+        function restoreSavedTopicAndProgress() {
+            if (!topics.length) return;
+            const savedTopicId = localStorage.getItem('hanngu_last_topic_id');
+            if (savedTopicId && topics.some(t => String(t.id) === String(savedTopicId))) {
+                currentTopicId = savedTopicId;
+            } else if (!currentTopicId || !topics.some(t => String(t.id) === String(currentTopicId))) {
+                currentTopicId = topics[0].id;
             }
-            const savedIdx = topicProgressMap[topicId];
+            const savedIdx = topicProgressMap[String(currentTopicId)];
             currentIndex = (typeof savedIdx === 'number' && savedIdx >= 0) ? savedIdx : 0;
-        }
-
-        async function loadAllData() {
-            if (supabaseClient) {
-                try {
-                    const [topicsRes, cardsRes] = await Promise.all([
-                        supabaseClient.from('topics').select('*').order('created_at', { ascending: true }),
-                        supabaseClient.from('cards').select('*').order('created_at', { ascending: true })
-                    ]);
-
-                    if (topicsRes.error) throw topicsRes.error;
-                    if (cardsRes.error) throw cardsRes.error;
-
-                    topics = topicsRes.data || [];
-                    cards = cardsRes.data || [];
-                    updateDbStatusUI(true);
-                } catch (err) {
-                    console.error(err);
-                    updateDbStatusUI(false);
-                    showToast('Lỗi tải Supabase, đang dùng dữ liệu tạm.', 'error');
-                    loadLocalFallback();
-                }
-            } else {
-                loadLocalFallback();
-            }
-
-            if (topics.length > 0) {
-                const lastSavedTopicId = localStorage.getItem('hanngu_last_topic_id');
-                if (currentTopicId && topics.some(t => String(t.id) === String(currentTopicId))) {
-                    // giữ nguyên currentTopicId
-                } else if (lastSavedTopicId && topics.some(t => String(t.id) === String(lastSavedTopicId))) {
-                    currentTopicId = topics.find(t => String(t.id) === String(lastSavedTopicId)).id;
-                } else {
-                    currentTopicId = topics[0].id;
-                }
-                restoreTopicProgress(currentTopicId);
-            } else {
-                currentTopicId = null;
-                currentIndex = 0;
-            }
-            renderTopics();
-            renderCard();
-        }
-
-        function loadLocalFallback() {
-            const savedTopics = localStorage.getItem('hanngu_local_topics');
-            const savedCards = localStorage.getItem('hanngu_local_cards');
-            topics = savedTopics ? JSON.parse(savedTopics) : [...FALLBACK_TOPICS];
-            cards = savedCards ? JSON.parse(savedCards) : [...FALLBACK_CARDS];
-        }
-
-        function saveLocalFallback() {
-            if (!supabaseClient) {
-                localStorage.setItem('hanngu_local_topics', JSON.stringify(topics));
-                localStorage.setItem('hanngu_local_cards', JSON.stringify(cards));
-            }
-        }
-
-        function getFilteredCards() {
-            if (!currentTopicId) return [];
-            return cards.filter(c => {
-                const matchTopic = String(c.topic_id) === String(currentTopicId);
-                const matchType = typeFilter === 'all' || c.card_type === typeFilter;
-                return matchTopic && matchType;
-            });
-        }
-
-        function currentCard() {
-            const list = getFilteredCards();
-            if (list.length === 0) return null;
-            if (currentIndex >= list.length) currentIndex = 0;
-            return list[currentIndex];
         }
 
         function toggleTopicMenu(forceState) {
             const panel = document.getElementById('topic-dropdown-panel');
             const chevron = document.getElementById('topic-menu-chevron');
-            if (!panel) return;
-            const willOpen = typeof forceState === 'boolean' ? forceState : panel.classList.contains('hidden');
-            panel.classList.toggle('hidden', !willOpen);
-            if (chevron) {
-                chevron.style.transform = willOpen ? 'rotate(180deg)' : 'rotate(0deg)';
-            }
-            if (willOpen) {
+            if (!panel || !chevron) return;
+
+            const shouldOpen = typeof forceState === 'boolean' ? forceState : panel.classList.contains('hidden');
+            if (shouldOpen) {
+                panel.classList.remove('hidden');
+                chevron.classList.add('rotate-180');
                 const searchInput = document.getElementById('topic-search-input');
-                if (searchInput) {
-                    setTimeout(() => searchInput.focus(), 50);
-                }
+                if (searchInput) setTimeout(() => searchInput.focus(), 50);
+            } else {
+                panel.classList.add('hidden');
+                chevron.classList.remove('rotate-180');
             }
         }
+
+        document.addEventListener('click', (e) => {
+            const panel = document.getElementById('topic-dropdown-panel');
+            const toggleBtn = document.getElementById('topic-menu-toggle');
+            if (!panel || panel.classList.contains('hidden')) return;
+            if (!panel.contains(e.target) && (!toggleBtn || !toggleBtn.contains(e.target))) {
+                toggleTopicMenu(false);
+            }
+        });
 
         function normalizeVietnamese(str) {
-            return (str || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').trim();
+            return String(str || '')
+                .toLowerCase()
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .replace(/đ/g, 'd')
+                .trim();
         }
 
-        function isTopicPinned(topicId) {
-            return pinnedTopicIds.includes(String(topicId));
-        }
-
-        function togglePinTopic(topicId, event) {
-            if (event) event.stopPropagation();
+        function togglePinTopic(event, topicId) {
+            event.stopPropagation();
             const idStr = String(topicId);
-            if (pinnedTopicIds.includes(idStr)) {
-                pinnedTopicIds = pinnedTopicIds.filter(id => id !== idStr);
-                showToast('Đã bỏ ghim chủ đề', 'info');
+            const idx = pinnedTopicIds.indexOf(idStr);
+            if (idx >= 0) {
+                pinnedTopicIds.splice(idx, 1);
             } else {
                 pinnedTopicIds.unshift(idStr);
-                showToast('Đã ghim chủ đề lên đầu!', 'success');
             }
             localStorage.setItem('hanngu_pinned_topics', JSON.stringify(pinnedTopicIds));
             renderTopics();
@@ -871,186 +863,298 @@
         }
 
         function renderTopics() {
-            const container = document.getElementById('topic-list');
-            if (!container) return;
-            container.innerHTML = '';
-
+            const list = document.getElementById('topic-list');
+            const select = document.getElementById('card-topic-select');
             const totalTopicsEl = document.getElementById('total-topics-count');
-            if (totalTopicsEl) totalTopicsEl.textContent = topics.length;
-
             const searchInput = document.getElementById('topic-search-input');
             const clearBtn = document.getElementById('clear-topic-search-btn');
-            const rawQuery = searchInput ? searchInput.value : '';
-            const query = normalizeVietnamese(rawQuery);
+
+            list.innerHTML = '';
+            select.innerHTML = '';
+            if (totalTopicsEl) totalTopicsEl.textContent = topics.length;
+
+            const rawKeyword = searchInput ? searchInput.value : '';
+            const keyword = normalizeVietnamese(rawKeyword);
             if (clearBtn) {
-                clearBtn.classList.toggle('hidden', rawQuery.trim().length === 0);
+                rawKeyword.length > 0 ? clearBtn.classList.remove('hidden') : clearBtn.classList.add('hidden');
             }
 
+            topics.forEach(topic => {
+                const opt = document.createElement('option');
+                opt.value = topic.id;
+                opt.textContent = `${topic.icon || '📚'} ${topic.title}`;
+                if (String(topic.id) === String(currentTopicId)) opt.selected = true;
+                select.appendChild(opt);
+            });
+
             const sortedTopics = [...topics]
-                .filter(t => !query || normalizeVietnamese(t.title).includes(query))
+                .filter(t => !keyword || normalizeVietnamese(t.title).includes(keyword))
                 .sort((a, b) => {
-                    const aPinned = isTopicPinned(a.id);
-                    const bPinned = isTopicPinned(b.id);
+                    const aPinned = pinnedTopicIds.includes(String(a.id));
+                    const bPinned = pinnedTopicIds.includes(String(b.id));
                     if (aPinned && !bPinned) return -1;
                     if (!aPinned && bPinned) return 1;
                     return 0;
                 });
 
             if (sortedTopics.length === 0) {
-                const emptyMsg = document.createElement('div');
-                emptyMsg.className = 'py-5 text-center text-xs text-slate-400';
-                emptyMsg.textContent = query ? `Không tìm thấy chủ đề "${rawQuery}"` : 'Chưa có chủ đề nào';
-                container.appendChild(emptyMsg);
+                list.innerHTML = `
+                    <div class="py-6 text-center text-xs text-slate-400">
+                        Không tìm thấy chủ đề phù hợp với "<b>${escapeHtml(rawKeyword)}</b>"
+                    </div>
+                `;
             } else {
                 sortedTopics.forEach(topic => {
                     const isActive = String(topic.id) === String(currentTopicId);
-                    const pinned = isTopicPinned(topic.id);
+                    const isPinned = pinnedTopicIds.includes(String(topic.id));
                     const count = cards.filter(c => String(c.topic_id) === String(topic.id)).length;
 
                     const row = document.createElement('div');
-                    row.className = `w-full px-2.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center justify-between gap-2 cursor-pointer ${
+                    row.className = `w-full px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center justify-between gap-2 cursor-pointer ${
                         isActive
                             ? 'bg-rose-600 text-white shadow-sm'
-                            : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                            : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200'
                     }`;
+
                     row.onclick = () => {
                         currentTopicId = topic.id;
-                        restoreTopicProgress(topic.id);
-                        saveTopicProgress();
+                        const savedIdx = topicProgressMap[String(currentTopicId)];
+                        currentIndex = (typeof savedIdx === 'number' && savedIdx >= 0) ? savedIdx : 0;
+                        cardStage = 'front';
                         isFlipped = false;
+                        saveTopicProgress();
+                        toggleTopicMenu(false);
                         renderTopics();
                         renderCard();
-                        toggleTopicMenu(false);
                     };
 
-                    const leftPart = document.createElement('div');
-                    leftPart.className = 'flex items-center gap-2 min-w-0 flex-1';
-
-                    const iconSpan = document.createElement('span');
-                    iconSpan.className = 'text-base shrink-0';
-                    iconSpan.textContent = topic.icon || '📚';
-
-                    const titleSpan = document.createElement('span');
-                    titleSpan.className = 'truncate';
-                    titleSpan.textContent = topic.title;
-
-                    leftPart.append(iconSpan, titleSpan);
-
-                    const rightPart = document.createElement('div');
-                    rightPart.className = 'flex items-center gap-1.5 shrink-0';
-
-                    const pinBtn = document.createElement('button');
-                    pinBtn.type = 'button';
-                    pinBtn.title = pinned ? 'Bỏ ghim chủ đề' : 'Ghim chủ đề lên đầu';
-                    pinBtn.className = `w-7 h-7 rounded-lg flex items-center justify-center transition-colors ${
-                        isActive
-                            ? (pinned ? 'text-amber-300 bg-rose-700/80' : 'text-rose-200 hover:text-white hover:bg-rose-700/60')
-                            : (pinned ? 'text-amber-500 bg-amber-50 dark:bg-amber-950/50' : 'text-slate-300 dark:text-slate-600 hover:text-amber-500')
-                    }`;
-                    pinBtn.innerHTML = `<i class="${pinned ? 'fa-solid' : 'fa-regular'} fa-star text-xs"></i>`;
-                    pinBtn.onclick = (e) => togglePinTopic(topic.id, e);
-
-                    const countSpan = document.createElement('span');
-                    countSpan.className = `text-[11px] px-2 py-0.5 rounded-full font-bold ${
-                        isActive ? 'bg-rose-500 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
-                    }`;
-                    countSpan.textContent = count;
-
-                    rightPart.append(pinBtn, countSpan);
-                    row.append(leftPart, rightPart);
-                    container.appendChild(row);
+                    row.innerHTML = `
+                        <div class="flex items-center gap-2 min-w-0 flex-1">
+                            <span class="text-base shrink-0">${topic.icon || '📚'}</span>
+                            <span class="truncate">${escapeHtml(topic.title)}</span>
+                            ${isPinned ? `<span class="text-[10px] px-1.5 py-0.5 rounded-md ${isActive ? 'bg-rose-500 text-white' : 'bg-amber-100 text-amber-700 dark:bg-amber-950/70 dark:text-amber-300'} shrink-0">Ghim</span>` : ''}
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <span class="text-[11px] px-2 py-0.5 rounded-full ${isActive ? 'bg-rose-500 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}">${count}</span>
+                            <button type="button" onclick="togglePinTopic(event, '${topic.id}')" title="${isPinned ? 'Bỏ ghim chủ đề' : 'Ghim lên đầu'}" class="w-7 h-7 rounded-lg flex items-center justify-center transition-colors ${
+                                isPinned
+                                    ? (isActive ? 'text-amber-300 hover:bg-rose-500' : 'text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-950/50')
+                                    : (isActive ? 'text-rose-200 hover:text-white hover:bg-rose-500' : 'text-slate-400 hover:text-amber-500 hover:bg-slate-200/70 dark:hover:bg-slate-700')
+                            }">
+                                <i class="${isPinned ? 'fa-solid' : 'fa-regular'} fa-star text-xs"></i>
+                            </button>
+                        </div>
+                    `;
+                    list.appendChild(row);
                 });
             }
 
             const activeTopic = topics.find(t => String(t.id) === String(currentTopicId));
-            const activeTopicCount = activeTopic ? cards.filter(c => String(c.topic_id) === String(activeTopic.id)).length : 0;
+            if (activeTopic) {
+                const activeCount = cards.filter(c => String(c.topic_id) === String(activeTopic.id)).length;
+                document.getElementById('current-topic-title').textContent = activeTopic.title;
+                document.getElementById('current-topic-badge').textContent = activeTopic.icon || '📚';
 
-            document.getElementById('current-topic-badge').textContent = activeTopic ? (activeTopic.icon || '📚') : '📚';
-            document.getElementById('current-topic-title').textContent = activeTopic ? activeTopic.title : 'Chưa có chủ đề';
-            document.getElementById('delete-topic-btn').style.display = activeTopic ? 'inline-block' : 'none';
-
-            const menuIcon = document.getElementById('menu-selected-icon');
-            const menuTitle = document.getElementById('menu-selected-title');
-            const menuCount = document.getElementById('menu-selected-count');
-            if (menuIcon) menuIcon.textContent = activeTopic ? (activeTopic.icon || '📚') : '📚';
-            if (menuTitle) menuTitle.textContent = activeTopic ? activeTopic.title : 'Chưa có chủ đề';
-            if (menuCount) menuCount.textContent = activeTopicCount;
+                const menuTitleEl = document.getElementById('menu-selected-title');
+                const menuIconEl = document.getElementById('menu-selected-icon');
+                const menuCountEl = document.getElementById('menu-selected-count');
+                if (menuTitleEl) menuTitleEl.textContent = activeTopic.title;
+                if (menuIconEl) menuIconEl.textContent = activeTopic.icon || '📚';
+                if (menuCountEl) menuCountEl.textContent = `${activeCount} thẻ`;
+            }
         }
 
-        function extractChineseChars(text) {
-            const matches = String(text || '').match(/[\u4e00-\u9fa5]/g);
-            return matches || [];
+        async function createNewTopic() {
+            const title = document.getElementById('new-topic-title').value.trim();
+            const icon = document.getElementById('new-topic-icon').value.trim() || '📚';
+            if (!title) return;
+
+            if (supabaseClient) {
+                const { data, error } = await supabaseClient.from('topics').insert([{ title, icon }]).select().single();
+                if (!error && data) {
+                    topics.push(data);
+                    currentTopicId = data.id;
+                    currentIndex = 0;
+                    saveTopicProgress();
+                } else {
+                    const localTopic = { id: 'local-' + Date.now(), title, icon };
+                    topics.push(localTopic);
+                    currentTopicId = localTopic.id;
+                    currentIndex = 0;
+                    saveToLocalCache();
+                    saveTopicProgress();
+                }
+            } else {
+                const localTopic = { id: 'local-' + Date.now(), title, icon };
+                topics.push(localTopic);
+                currentTopicId = localTopic.id;
+                currentIndex = 0;
+                saveToLocalCache();
+                saveTopicProgress();
+            }
+
+            document.getElementById('new-topic-title').value = '';
+            closeModal('topic-modal');
+            renderTopics();
+            renderCard();
+        }
+
+        function confirmDeleteTopic() {
+            const activeTopic = topics.find(t => String(t.id) === String(currentTopicId));
+            if (!activeTopic) return;
+
+            openConfirmDeleteModal(
+                'Xóa chủ đề này?',
+                `Bạn có chắc chắn muốn xóa chủ đề "${activeTopic.title}" cùng toàn bộ từ vựng/câu bên trong?`,
+                async () => {
+                    if (supabaseClient && !String(activeTopic.id).startsWith('local-')) {
+                        const { error } = await supabaseClient.from('topics').delete().eq('id', activeTopic.id);
+                        if (error) {
+                            console.error('Lỗi xóa chủ đề:', error);
+                            return;
+                        }
+                    }
+
+                    delete topicProgressMap[String(activeTopic.id)];
+                    localStorage.setItem('hanngu_progress_by_topic', JSON.stringify(topicProgressMap));
+                    topics = topics.filter(t => String(t.id) !== String(activeTopic.id));
+                    cards = cards.filter(c => String(c.topic_id) !== String(activeTopic.id));
+
+                    if (topics.length === 0) {
+                        topics = [...FALLBACK_TOPICS];
+                    }
+                    currentTopicId = topics[0].id;
+                    const savedIdx = topicProgressMap[String(currentTopicId)];
+                    currentIndex = (typeof savedIdx === 'number' && savedIdx >= 0) ? savedIdx : 0;
+                    saveToLocalCache();
+                    saveTopicProgress();
+                    renderTopics();
+                    renderCard();
+                }
+            );
+        }
+
+        function getFilteredCards() {
+            return cards.filter(c => {
+                const matchTopic = String(c.topic_id) === String(currentTopicId);
+                const matchType = typeFilter === 'all' || c.card_type === typeFilter;
+                return matchTopic && matchType;
+            });
+        }
+
+        function currentCard() {
+            const list = getFilteredCards();
+            return list[currentIndex] || null;
+        }
+
+        function setStudyMode(mode) {
+            studyMode = mode;
+            const btnViZh = document.getElementById('mode-vi-zh');
+            const btnZhVi = document.getElementById('mode-zh-vi');
+
+            if (mode === 'vi-to-zh') {
+                btnViZh.className = 'px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-all bg-rose-600 text-white shadow-sm flex items-center justify-center gap-1.5';
+                btnZhVi.className = 'px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900 flex items-center justify-center gap-1.5';
+            } else {
+                btnZhVi.className = 'px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-all bg-rose-600 text-white shadow-sm flex items-center justify-center gap-1.5';
+                btnViZh.className = 'px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900 flex items-center justify-center gap-1.5';
+            }
+            renderCard();
+        }
+
+        function setTypeFilter(type) {
+            typeFilter = type;
+            currentIndex = 0;
+            ['all', 'Từ vựng', 'Câu giao tiếp'].forEach(t => {
+                const elId = t === 'all' ? 'filter-all' : (t === 'Từ vựng' ? 'filter-word' : 'filter-sentence');
+                const el = document.getElementById(elId);
+                if (t === type) {
+                    el.className = 'px-2 py-1 rounded-lg text-[11px] sm:text-xs font-medium bg-slate-800 text-white dark:bg-slate-200 dark:text-slate-900';
+                } else {
+                    el.className = 'px-2 py-1 rounded-lg text-[11px] sm:text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800';
+                }
+            });
+            renderCard();
+        }
+
+        function extractChineseChars(str) {
+            const matches = String(str || '').match(/[\u4e00-\u9fa5]/g);
+            return matches ? matches : [];
         }
 
         function getWritingCanvasSize() {
-            return window.innerWidth < 640 ? 185 : 205;
+            return window.innerWidth < 640 ? 195 : 215;
         }
 
         function renderWritingCharTabs() {
             const tabsEl = document.getElementById('writing-char-tabs');
             const progressEl = document.getElementById('writing-char-progress');
             if (!tabsEl) return;
+            if (progressEl) progressEl.textContent = `${writingCharIndex + 1}/${writingChars.length}`;
             tabsEl.innerHTML = '';
 
-            if (progressEl) {
-                progressEl.textContent = `${Math.min(writingCharIndex + 1, writingChars.length)}/${writingChars.length}`;
-            }
-
             writingChars.forEach((ch, idx) => {
-                const btn = document.createElement('button');
-                btn.type = 'button';
                 const isDone = idx < writingCharIndex || writingCompleted;
                 const isCurrent = idx === writingCharIndex && !writingCompleted;
-                btn.className = `w-8 h-8 rounded-xl font-chinese font-bold text-sm transition-all border ${
-                    isDone
-                        ? 'bg-emerald-600 text-white border-emerald-600'
-                        : isCurrent
-                            ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm scale-105'
-                            : 'bg-white dark:bg-slate-800 text-slate-500 border-slate-200 dark:border-slate-700'
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.onclick = () => loadWritingChar(idx);
+                btn.className = `w-8 h-8 rounded-lg font-chinese font-bold text-base border transition-all flex items-center justify-center ${
+                    isCurrent
+                        ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm scale-105'
+                        : isDone
+                            ? 'bg-emerald-100 text-emerald-700 border-emerald-300 dark:bg-emerald-950/70 dark:text-emerald-300 dark:border-emerald-700'
+                            : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
                 }`;
                 btn.textContent = ch;
-                btn.onclick = () => loadWritingChar(idx);
                 tabsEl.appendChild(btn);
             });
         }
 
-        function setupWritingSection() {
-            const card = currentCard();
-            const goWritingBtn = document.getElementById('go-writing-face-btn');
-            const skipBtn = document.getElementById('skip-writing-btn');
-            if (!card) return;
+        function replayCurrentWritingStroke() {
+            if (!hanziWriterInstance) return;
+            hanziWriterInstance.animateStroke(currentGuideStroke, {
+                onComplete: () => {
+                    startQuizForCurrentChar(writingCharIndex, activeWritingSessionId);
+                }
+            });
+        }
 
-            if (!writingRequired || writingChars.length === 0) {
-                if (goWritingBtn) goWritingBtn.classList.add('hidden');
-                return;
-            }
-
-            if (goWritingBtn) goWritingBtn.classList.remove('hidden');
-            if (skipBtn) skipBtn.classList.remove('hidden');
-
-            const pinyinEl = document.getElementById('writing-word-pinyin');
-            const meaningEl = document.getElementById('writing-word-meaning');
-            if (pinyinEl) pinyinEl.textContent = card.pinyin || '';
-            if (meaningEl) meaningEl.textContent = card.meaning || '';
-
-            renderWritingCharTabs();
+        function startQuizForCurrentChar(idx, sessionId) {
+            if (!hanziWriterInstance || sessionId !== activeWritingSessionId) return;
+            const statusEl = document.getElementById('writing-status-text');
+            hanziWriterInstance.quiz({
+                quizStartStrokeNum: currentGuideStroke,
+                onCorrectStroke: function (strokeData) {
+                    if (sessionId !== activeWritingSessionId) return;
+                    currentGuideStroke = strokeData.strokeNum + 1;
+                    if (strokeData.strokesRemaining > 0 && statusEl) {
+                        statusEl.textContent = `Tốt! Còn ${strokeData.strokesRemaining} nét nữa...`;
+                    }
+                },
+                onComplete: function () {
+                    if (sessionId !== activeWritingSessionId) return;
+                    playBeep(true);
+                    if (idx + 1 < writingChars.length) {
+                        if (statusEl) statusEl.textContent = `Chuẩn xác! Chuyển sang chữ "${writingChars[idx + 1]}"...`;
+                        setTimeout(() => loadWritingChar(idx + 1), 280);
+                    } else {
+                        if (statusEl) statusEl.textContent = '🎉 Hoàn thành luyện viết! Đã mở khóa thẻ tiếp theo.';
+                        unlockWritingChallenge();
+                    }
+                }
+            });
         }
 
         function loadWritingChar(idx) {
             writingCharIndex = idx;
             activeWritingSessionId++;
             const sessionId = activeWritingSessionId;
-            if (guideLoopTimer) {
-                clearTimeout(guideLoopTimer);
-                guideLoopTimer = null;
-            }
 
             renderWritingCharTabs();
-            const guideEl = document.getElementById('hanzi-writer-guide');
             const targetEl = document.getElementById('hanzi-writer-target');
             const statusEl = document.getElementById('writing-status-text');
-            if (!targetEl || !guideEl) return;
-            guideEl.innerHTML = '';
+            if (!targetEl) return;
             targetEl.innerHTML = '';
 
             if (typeof window.HanziWriter === 'undefined') {
@@ -1061,81 +1165,34 @@
             const charToWrite = writingChars[idx];
             if (!charToWrite) return;
 
+            const size = getWritingCanvasSize();
             currentGuideStroke = 0;
             if (statusEl) {
-                statusEl.textContent = `Vẽ đè theo nét hướng dẫn của chữ "${charToWrite}"`;
+                statusEl.textContent = `Đặt tay tô theo nét chữ "${charToWrite}"`;
             }
 
-            const size = getWritingCanvasSize();
-
-            // Lớp dưới: Hiển thị khung nét mờ + chạy lặp lại animation nét hiện tại
-            hanziGuideInstance = window.HanziWriter.create('hanzi-writer-guide', charToWrite, {
-                width: size,
-                height: size,
-                padding: 12,
-                showOutline: true,
-                showCharacter: false,
-                strokeColor: '#fda4af',
-                outlineColor: '#e2e8f0',
-                strokeAnimationSpeed: 1.15
-            });
-
-            const runStrokeGuideLoop = (strokeIdx) => {
-                if (sessionId !== activeWritingSessionId || strokeIdx !== currentGuideStroke || !hanziGuideInstance) return;
-                hanziGuideInstance.animateStroke(strokeIdx, {
-                    onComplete: function () {
-                        if (sessionId !== activeWritingSessionId || strokeIdx !== currentGuideStroke) return;
-                        guideLoopTimer = setTimeout(() => {
-                            runStrokeGuideLoop(strokeIdx);
-                        }, 450);
-                    }
-                });
-            };
-
-            // Lớp trên: Luôn mở khóa vẽ tay đồng thời, không bao giờ bị khóa bởi animation
+            // Dùng renderer: 'canvas' + 1 lớp duy nhất để cảm ứng 60fps siêu mượt, không lag/đơ
             hanziWriterInstance = window.HanziWriter.create('hanzi-writer-target', charToWrite, {
                 width: size,
                 height: size,
                 padding: 12,
-                showOutline: false,
+                renderer: 'canvas',
+                showOutline: true,
                 showCharacter: false,
                 strokeColor: '#4f46e5',
+                outlineColor: '#cbd5e1',
                 highlightColor: '#e11d48',
-                drawingWidth: 24,
+                drawingColor: '#4f46e5',
+                drawingWidth: 28,
+                drawingFadeDuration: 80,
+                strokeFadeDuration: 80,
+                strokeAnimationSpeed: 0.65,
+                leniency: 1.4,
                 showHintAfterMisses: 1
             });
 
-            runStrokeGuideLoop(0);
-
-            hanziWriterInstance.quiz({
-                onCorrectStroke: function (strokeData) {
-                    if (sessionId !== activeWritingSessionId) return;
-                    if (guideLoopTimer) {
-                        clearTimeout(guideLoopTimer);
-                        guideLoopTimer = null;
-                    }
-                    const nextStroke = strokeData.strokeNum + 1;
-                    currentGuideStroke = nextStroke;
-                    if (strokeData.strokesRemaining > 0) {
-                        runStrokeGuideLoop(nextStroke);
-                    }
-                },
-                onComplete: function () {
-                    if (sessionId !== activeWritingSessionId) return;
-                    if (guideLoopTimer) {
-                        clearTimeout(guideLoopTimer);
-                        guideLoopTimer = null;
-                    }
-                    playBeep(true);
-                    if (idx + 1 < writingChars.length) {
-                        if (statusEl) statusEl.textContent = `Chuẩn xác! Chuyển sang chữ "${writingChars[idx + 1]}"...`;
-                        setTimeout(() => loadWritingChar(idx + 1), 350);
-                    } else {
-                        if (statusEl) statusEl.textContent = '🎉 Hoàn thành luyện viết! Đã mở khóa thẻ tiếp theo.';
-                        unlockWritingChallenge();
-                    }
-                }
-            });
+            // Mở khóa vẽ tay ngay lập tức không chờ animation để không bao giờ bị khựng tay
+            startQuizForCurrentChar(idx, sessionId);
         }
 
         function renderCard() {
@@ -1174,164 +1231,158 @@
 
             hideSpeechFeedback();
             hideExSpeechFeedback();
-            const mainKbFallback = document.getElementById('voice-keyboard-fallback');
-            const exKbFallback = document.getElementById('ex-voice-keyboard-fallback');
-            if (mainKbFallback) mainKbFallback.classList.add('hidden');
-            if (exKbFallback) exKbFallback.classList.add('hidden');
 
             const hasExample = Boolean(card.ex_hanzi && card.ex_hanzi.trim());
             exampleCompleted = !hasExample;
 
-            const isVocabCard = (card.card_type || 'Từ vựng') === 'Từ vựng';
+            const isVocabCard = card.card_type === 'Từ vựng';
             writingChars = isVocabCard ? extractChineseChars(card.hanzi) : [];
             writingRequired = isVocabCard && writingChars.length > 0;
             writingCompleted = !writingRequired;
             writingCharIndex = 0;
 
-            updateNextButtonLockState();
+            const goWritingBtn = document.getElementById('go-writing-face-btn');
+            if (goWritingBtn) {
+                writingRequired ? goWritingBtn.classList.remove('hidden') : goWritingBtn.classList.add('hidden');
+            }
+
+            const exBox = document.getElementById('back-example-box');
+            const skipExBtn = document.getElementById('skip-ex-btn');
+            const exMicBtn = document.getElementById('ex-mic-btn');
+            if (hasExample) {
+                exBox.className = 'w-full bg-amber-50/70 dark:bg-slate-800/80 rounded-2xl p-3 text-left border-2 border-amber-300/80 dark:border-amber-700/60 transition-colors';
+                if (skipExBtn) skipExBtn.classList.remove('hidden');
+                if (exMicBtn) exMicBtn.classList.remove('hidden');
+            }
 
             document.getElementById('front-type-badge').textContent = card.card_type || 'Từ vựng';
             document.getElementById('card-counter').textContent = `${currentIndex + 1} / ${filtered.length}`;
 
             const frontContent = document.getElementById('front-content');
-            frontContent.innerHTML = '';
-
             if (studyMode === 'vi-to-zh') {
-                const hint = document.createElement('p');
-                hint.className = 'text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-rose-500 mb-2';
-                hint.textContent = 'Hãy nói câu/từ này bằng tiếng Trung:';
-
-                const meaningEl = document.createElement('div');
-                meaningEl.className = 'text-xl sm:text-4xl font-extrabold text-slate-900 dark:text-white leading-snug px-2';
-                meaningEl.textContent = card.meaning;
-
-                frontContent.append(hint, meaningEl);
+                frontContent.innerHTML = `
+                    <span class="text-[11px] sm:text-xs font-semibold uppercase tracking-widest text-slate-400 mb-2">Dịch & Nói sang tiếng Trung</span>
+                    <h3 class="text-xl sm:text-3xl font-extrabold text-slate-900 dark:text-white leading-snug px-1">
+                        ${escapeHtml(card.meaning)}
+                    </h3>
+                    <p class="text-[11px] sm:text-xs text-slate-400 mt-3">Bấm <b>"Đọc tiếng Trung"</b> để kiểm tra phát âm</p>
+                `;
             } else {
-                const hanziEl = document.createElement('div');
-                hanziEl.className = 'font-chinese text-3xl sm:text-6xl font-bold text-slate-900 dark:text-white tracking-wide mb-2.5';
-                hanziEl.textContent = card.hanzi;
-                frontContent.appendChild(hanziEl);
-
-                if (showPinyin) {
-                    const pinyinEl = document.createElement('div');
-                    pinyinEl.className = 'text-base sm:text-xl font-medium text-rose-600 dark:text-rose-400 mb-2';
-                    pinyinEl.textContent = card.pinyin;
-                    frontContent.appendChild(pinyinEl);
-                }
-
-                const listenBtn = document.createElement('button');
-                listenBtn.type = 'button';
-                listenBtn.className = 'mt-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300 flex items-center gap-1.5';
-                listenBtn.innerHTML = '<i class="fa-solid fa-volume-high text-rose-500"></i> Nghe phát âm';
-                listenBtn.onclick = (e) => {
-                    e.stopPropagation();
-                    speakChinese(card.hanzi, 0.95);
-                };
-                frontContent.appendChild(listenBtn);
+                frontContent.innerHTML = `
+                    <span class="text-[11px] sm:text-xs font-semibold uppercase tracking-widest text-slate-400 mb-2">Đọc & Nhớ nghĩa tiếng Việt</span>
+                    <h3 class="font-chinese text-3xl sm:text-5xl font-bold text-slate-900 dark:text-white leading-snug mb-1.5">
+                        ${escapeHtml(card.hanzi)}
+                    </h3>
+                    ${showPinyin ? `<p class="text-sm sm:text-lg font-medium text-rose-600 dark:text-rose-400">${escapeHtml(card.pinyin)}</p>` : ''}
+                `;
             }
 
             document.getElementById('back-hanzi').textContent = card.hanzi;
-            document.getElementById('back-pinyin').textContent = card.pinyin;
+            const backPinyinEl = document.getElementById('back-pinyin');
+            backPinyinEl.textContent = card.pinyin;
+            backPinyinEl.style.display = showPinyin ? 'block' : 'none';
             document.getElementById('back-meaning').textContent = card.meaning;
 
-            const exBox = document.getElementById('back-example-box');
-            const skipExBtn = document.getElementById('skip-ex-btn');
             if (hasExample) {
-                exBox.classList.remove('hidden', 'border-emerald-400', 'dark:border-emerald-700');
-                exBox.classList.add('border-amber-300/80', 'dark:border-amber-700/60');
-                if (skipExBtn) skipExBtn.classList.remove('hidden');
+                exBox.classList.remove('hidden');
                 document.getElementById('back-ex-hanzi').textContent = card.ex_hanzi;
-                document.getElementById('back-ex-pinyin').textContent = card.ex_pinyin || '';
+                const exPinyinEl = document.getElementById('back-ex-pinyin');
+                exPinyinEl.textContent = card.ex_pinyin || '';
+                exPinyinEl.style.display = (showPinyin && card.ex_pinyin) ? 'block' : 'none';
                 document.getElementById('back-ex-meaning').textContent = card.ex_meaning || '';
             } else {
                 exBox.classList.add('hidden');
             }
 
-            setupWritingSection();
+            if (writingRequired) {
+                document.getElementById('writing-word-pinyin').textContent = showPinyin ? card.pinyin : '';
+                document.getElementById('writing-word-meaning').textContent = card.meaning;
+                const skipWriteBtn = document.getElementById('skip-writing-btn');
+                if (skipWriteBtn) skipWriteBtn.classList.remove('hidden');
+            }
+
+            updateNextButtonLockState();
+        }
+
+        function flipToStage(stage) {
+            const inner = document.getElementById('flashcard-inner');
+            const writingFace = document.getElementById('card-writing');
+            if (!inner || !writingFace) return;
+
+            cardStage = stage;
+            if (stage === 'front') {
+                isFlipped = false;
+                writingFace.classList.add('hidden');
+                inner.classList.remove('rotate-y-180');
+            } else if (stage === 'back') {
+                isFlipped = true;
+                writingFace.classList.add('hidden');
+                inner.classList.add('rotate-y-180');
+                if (!exampleCompleted && currentCard() && currentCard().ex_hanzi) {
+                    setTimeout(() => speakChinese(currentCard().ex_hanzi, 0.9), 280);
+                } else if (exampleCompleted && writingRequired && !writingCompleted) {
+                    setTimeout(() => flipToStage('writing'), 320);
+                }
+            } else if (stage === 'writing') {
+                if (!writingRequired) return;
+                isFlipped = true;
+                inner.classList.remove('rotate-y-180');
+                writingFace.classList.remove('hidden');
+                loadWritingChar(writingCharIndex);
+            }
+            updateNextButtonLockState();
         }
 
         function updateNextButtonLockState() {
             const nextBtn = document.getElementById('next-card-btn');
             const lockIcon = document.getElementById('next-lock-icon');
             const lockHint = document.getElementById('next-lock-hint');
-            if (!nextBtn) return;
+            if (!nextBtn || !lockIcon || !lockHint) return;
 
-            const isAllDone = exampleCompleted && writingCompleted;
-            if (isAllDone) {
+            if (!exampleCompleted) {
+                nextBtn.disabled = true;
+                lockIcon.classList.remove('hidden');
+                lockHint.innerHTML = '<i class="fa-solid fa-circle-info mr-1"></i>Lật sang Mặt 2 và đọc đúng câu ví dụ để tiếp tục!';
+                lockHint.classList.remove('hidden');
+            } else if (writingRequired && !writingCompleted) {
+                nextBtn.disabled = true;
+                lockIcon.classList.remove('hidden');
+                lockHint.innerHTML = '<i class="fa-solid fa-pen-nib mr-1"></i>Hoàn thành luyện viết chữ Hán ở Mặt 3 để mở khóa thẻ tiếp theo!';
+                lockHint.classList.remove('hidden');
+            } else {
                 nextBtn.disabled = false;
                 lockIcon.classList.add('hidden');
                 lockHint.classList.add('hidden');
-            } else {
-                nextBtn.disabled = true;
-                lockIcon.classList.remove('hidden');
-                lockHint.classList.remove('hidden');
-                if (!exampleCompleted && writingRequired) {
-                    lockHint.innerHTML = '<i class="fa-solid fa-circle-info mr-1"></i>Mặt 2: đọc câu ví dụ → tự động lật Mặt 3 luyện viết nét để mở khóa thẻ tiếp!';
-                } else if (!exampleCompleted) {
-                    lockHint.innerHTML = '<i class="fa-solid fa-circle-info mr-1"></i>Lật sang Mặt 2 và đọc đúng câu ví dụ để mở khóa thẻ tiếp theo!';
-                } else {
-                    lockHint.innerHTML = '<i class="fa-solid fa-pen-nib mr-1"></i>Hoàn thành luyện viết chữ Hán ở Mặt 3 để mở khóa thẻ tiếp theo!';
-                }
             }
         }
 
         function unlockExampleChallenge() {
             exampleCompleted = true;
-            updateNextButtonLockState();
             const exBox = document.getElementById('back-example-box');
-            const skipExBtn = document.getElementById('skip-ex-btn');
+            const skipBtn = document.getElementById('skip-ex-btn');
+            const exMicBtn = document.getElementById('ex-mic-btn');
             if (exBox) {
-                exBox.classList.remove('border-amber-300/80', 'dark:border-amber-700/60');
-                exBox.classList.add('border-emerald-400', 'dark:border-emerald-700');
+                exBox.className = 'w-full bg-emerald-50/70 dark:bg-emerald-950/30 rounded-2xl p-3 text-left border-2 border-emerald-300 dark:border-emerald-700 transition-colors';
             }
-            if (skipExBtn) skipExBtn.classList.add('hidden');
+            if (skipBtn) skipBtn.classList.add('hidden');
+            if (exMicBtn) exMicBtn.classList.add('hidden');
+            updateNextButtonLockState();
 
             if (writingRequired && !writingCompleted) {
-                setupWritingSection();
-                showToast('Chuyển sang Mặt 3: Luyện viết nét từ vựng!', 'info');
-                setTimeout(() => flipToStage('writing'), 500);
+                setTimeout(() => flipToStage('writing'), 450);
             }
         }
 
         function unlockWritingChallenge() {
             writingCompleted = true;
+            activeWritingSessionId++;
+            const skipWriteBtn = document.getElementById('skip-writing-btn');
+            if (skipWriteBtn) skipWriteBtn.classList.add('hidden');
             renderWritingCharTabs();
             updateNextButtonLockState();
-            const skipBtn = document.getElementById('skip-writing-btn');
-            if (skipBtn) skipBtn.classList.add('hidden');
-            showToast('Đã mở khóa nút Thẻ tiếp!', 'success');
         }
 
-        function setStudyMode(mode) {
-            studyMode = mode;
-            isFlipped = false;
-            const btnViZh = document.getElementById('mode-vi-zh');
-            const btnZhVi = document.getElementById('mode-zh-vi');
-            if (mode === 'vi-to-zh') {
-                btnViZh.className = 'px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-all bg-rose-600 text-white shadow-sm flex items-center justify-center gap-1.5';
-                btnZhVi.className = 'px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900 flex items-center justify-center gap-1.5';
-            } else {
-                btnZhVi.className = 'px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-all bg-rose-600 text-white shadow-sm flex items-center justify-center gap-1.5';
-                btnViZh.className = 'px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900 flex items-center justify-center gap-1.5';
-            }
-            renderCard();
-        }
-
-        function setTypeFilter(type) {
-            typeFilter = type;
-            currentIndex = 0;
-            isFlipped = false;
-            ['all', 'word', 'sentence'].forEach(key => {
-                const el = document.getElementById(`filter-${key}`);
-                el.className = 'px-2 py-1 rounded-lg text-[11px] sm:text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800';
-            });
-            const activeId = type === 'all' ? 'filter-all' : (type === 'Từ vựng' ? 'filter-word' : 'filter-sentence');
-            document.getElementById(activeId).className = 'px-2 py-1 rounded-lg text-[11px] sm:text-xs font-medium bg-slate-800 text-white dark:bg-slate-200 dark:text-slate-900';
-            renderCard();
-        }
-
-        function handleCardClick(e) {
-            if (e.target.closest('button')) return;
+        function flipCard() {
             if (cardStage === 'front') {
                 flipToStage('back');
             } else if (cardStage === 'back') {
@@ -1339,55 +1390,19 @@
             }
         }
 
-        function flipToStage(stage) {
-            cardStage = stage;
-            const inner = document.getElementById('flashcard-inner');
-            const writingFace = document.getElementById('card-writing');
-
-            if (stage === 'front') {
-                isFlipped = false;
-                if (writingFace) writingFace.classList.add('hidden');
-                inner.classList.remove('rotate-y-180');
-            } else if (stage === 'back') {
-                isFlipped = true;
-                if (writingFace) writingFace.classList.add('hidden');
-                inner.classList.add('rotate-y-180');
-                if (currentCard()) {
-                    speakChinese(currentCard().hanzi, 0.95);
-                }
-                if (exampleCompleted && writingRequired && !writingCompleted) {
-                    setTimeout(() => flipToStage('writing'), 450);
-                }
-            } else if (stage === 'writing') {
-                isFlipped = true;
-                inner.classList.remove('rotate-y-180');
-                if (writingFace) writingFace.classList.remove('hidden');
-                setTimeout(() => loadWritingChar(writingCharIndex || 0), 60);
-            }
-        }
-
-        function flipCard(state) {
-            flipToStage(state ? 'back' : 'front');
+        function handleCardClick(e) {
+            if (e.target.closest('button') || cardStage === 'writing') return;
+            flipCard();
         }
 
         function nextCard() {
-            if (!exampleCompleted) {
-                showToast('Hãy lật thẻ và đọc đúng câu ví dụ trước khi qua thẻ tiếp theo!', 'warning');
-                return;
-            }
-            if (!writingCompleted) {
-                showToast('Hãy hoàn thành luyện viết chữ Hán của từ vựng trước khi qua thẻ tiếp theo!', 'warning');
+            if (!exampleCompleted || (writingRequired && !writingCompleted)) {
+                triggerCardShake();
                 return;
             }
             const list = getFilteredCards();
             if (list.length === 0) return;
-            isFlipped = false;
-            if (currentIndex + 1 >= list.length) {
-                currentIndex = 0;
-                showToast('🎉 Bạn đã hoàn thành hết chủ đề này! Bắt đầu vòng ôn tập mới.', 'success');
-            } else {
-                currentIndex = currentIndex + 1;
-            }
+            currentIndex = (currentIndex + 1) % list.length;
             saveTopicProgress();
             renderCard();
         }
@@ -1395,52 +1410,90 @@
         function prevCard() {
             const list = getFilteredCards();
             if (list.length === 0) return;
-            isFlipped = false;
             currentIndex = (currentIndex - 1 + list.length) % list.length;
             saveTopicProgress();
             renderCard();
         }
 
         function shuffleCards() {
-            for (let i = cards.length - 1; i > 0; i--) {
+            const topicCards = cards.filter(c => String(c.topic_id) === String(currentTopicId));
+            const otherCards = cards.filter(c => String(c.topic_id) !== String(currentTopicId));
+            for (let i = topicCards.length - 1; i > 0; i--) {
                 const j = Math.floor(Math.random() * (i + 1));
-                [cards[i], cards[j]] = [cards[j], cards[i]];
+                [topicCards[i], topicCards[j]] = [topicCards[j], topicCards[i]];
             }
+            cards = [...otherCards, ...topicCards];
             currentIndex = 0;
-            isFlipped = false;
             saveTopicProgress();
             renderCard();
-            showToast('Đã trộn ngẫu nhiên thứ tự thẻ!', 'info');
+        }
+
+        function deleteCurrentCard(e) {
+            e.stopPropagation();
+            const card = currentCard();
+            if (!card) return;
+
+            openConfirmDeleteModal(
+                'Xóa thẻ này?',
+                `Bạn có chắc chắn muốn xóa thẻ "${card.hanzi} - ${card.meaning}"?`,
+                async () => {
+                    if (supabaseClient && !String(card.id).startsWith('c-') && !String(card.id).startsWith('local-')) {
+                        const { error } = await supabaseClient.from('cards').delete().eq('id', card.id);
+                        if (error) {
+                            console.error('Lỗi xóa thẻ:', error);
+                            return;
+                        }
+                    }
+
+                    cards = cards.filter(c => String(c.id) !== String(card.id));
+                    saveToLocalCache();
+                    renderTopics();
+                    renderCard();
+                }
+            );
+        }
+
+        function speakChinese(text, rate = 0.95) {
+            if (!text || !('speechSynthesis' in window)) return;
+            window.speechSynthesis.cancel();
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'zh-CN';
+            utterance.rate = rate;
+            window.speechSynthesis.speak(utterance);
         }
 
         function initSpeechRecognition() {
             const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-            if (!SpeechRecognition) return;
-
-            const isMobileOrTablet = /Android|iPad|iPhone|iPod|Macintosh/i.test(navigator.userAgent);
+            if (!SpeechRecognition) {
+                const btn = document.getElementById('mic-btn');
+                if (btn) {
+                    btn.disabled = true;
+                    btn.classList.add('opacity-50', 'cursor-not-allowed');
+                }
+                return;
+            }
 
             recognition = new SpeechRecognition();
-            recognition.lang = SPEECH_LANG_CANDIDATES[speechLangIndex];
-            // Trên Android/Tablet, tắt interimResults giúp Chrome chốt câu ngay khi ngừng nói
-            recognition.interimResults = !isMobileOrTablet;
+            recognition.lang = SPEECH_LANG_CANDIDATES[0];
             recognition.continuous = false;
+            const isAndroidDevice = /Android/i.test(navigator.userAgent);
+            const isIPadOrTablet = /iPad|Tablet|PlayBook/i.test(navigator.userAgent) ||
+                (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+            recognition.interimResults = !(isIPadOrTablet || isAndroidDevice);
             recognition.maxAlternatives = 5;
 
             recognition.onstart = () => {
                 isRecording = true;
                 receivedAnySpeechResult = false;
                 lastInterimTranscripts = [];
-                const activeLang = SPEECH_LANG_CANDIDATES[speechLangIndex];
                 if (recordingTarget === 'example') {
                     const btn = document.getElementById('ex-mic-btn');
                     btn.classList.add('recording-pulse', 'bg-red-600');
                     document.getElementById('ex-mic-label').textContent = 'Đang nghe...';
-                    showExSpeechFeedback(`🎙️ Đang thu âm (${activeLang})... Hãy đọc câu ví dụ!`, 'info');
                 } else {
                     const btn = document.getElementById('mic-btn');
                     btn.classList.add('recording-pulse', 'bg-red-600');
                     document.getElementById('mic-label').textContent = 'Đang nghe...';
-                    showSpeechFeedback(`🎙️ Đang thu âm (${activeLang})... Hãy đọc tiếng Trung!`, 'info');
                 }
             };
 
@@ -1462,48 +1515,19 @@
                     lastInterimTranscripts = [];
                     evaluateSpokenChinese(captured);
                 } else if (!receivedAnySpeechResult) {
-                    // Tự động chuyển sang mã ngôn ngữ tiếp theo cho lần bấm sau (zh-CN -> cmn-Hans-CN -> zh-Hans-CN -> zh)
                     speechLangIndex = (speechLangIndex + 1) % SPEECH_LANG_CANDIDATES.length;
                     recognition.lang = SPEECH_LANG_CANDIDATES[speechLangIndex];
-                    const hintMsg = `Chưa bắt được âm thanh. Đã tự đổi kênh thu sang (${recognition.lang}), hãy bấm đọc lại hoặc dùng Micro bàn phím bên dưới!`;
-                    openKeyboardVoiceFallback(recordingTarget);
-                    recordingTarget === 'example' ? showExSpeechFeedback(hintMsg, 'warning') : showSpeechFeedback(hintMsg, 'warning');
                 }
             };
 
             recognition.onerror = (event) => {
                 isRecording = false;
-                receivedAnySpeechResult = true; // tránh đè thông báo ở onend
+                receivedAnySpeechResult = true;
                 lastInterimTranscripts = [];
-                let msg = '';
-                let needKeyboardVoiceFallback = false;
 
-                if (event.error === 'no-speech') {
+                if (event.error === 'no-speech' || event.error === 'network' || event.error === 'service-not-allowed' || event.error === 'language-not-supported') {
                     speechLangIndex = (speechLangIndex + 1) % SPEECH_LANG_CANDIDATES.length;
                     recognition.lang = SPEECH_LANG_CANDIDATES[speechLangIndex];
-                    msg = `Chưa nghe rõ tiếng (đã chuyển sang mã ${recognition.lang}). Hãy nói to hơn hoặc dùng Micro bàn phím bên dưới!`;
-                    needKeyboardVoiceFallback = true;
-                } else if (event.error === 'not-allowed') {
-                    msg = 'Trình duyệt chặn Micro. Hãy mở trang qua HTTPS hoặc dùng Micro trên bàn phím bên dưới!';
-                    needKeyboardVoiceFallback = true;
-                } else if (event.error === 'network' || event.error === 'service-not-allowed' || event.error === 'language-not-supported') {
-                    speechLangIndex = (speechLangIndex + 1) % SPEECH_LANG_CANDIDATES.length;
-                    recognition.lang = SPEECH_LANG_CANDIDATES[speechLangIndex];
-                    msg = `Dịch vụ giọng nói báo lỗi (${event.error}). Đã đổi sang mã ${recognition.lang}, hoặc dùng Micro bàn phím bên dưới!`;
-                    needKeyboardVoiceFallback = true;
-                } else if (event.error === 'audio-capture') {
-                    msg = 'Micro đang bận bởi ứng dụng khác. Hãy thử lại hoặc dùng Micro bàn phím bên dưới!';
-                    needKeyboardVoiceFallback = true;
-                } else if (event.error !== 'aborted') {
-                    msg = `Lỗi thu âm (${event.error}). Hãy dùng Micro trên bàn phím bên dưới để đọc!`;
-                    needKeyboardVoiceFallback = true;
-                }
-
-                if (needKeyboardVoiceFallback) {
-                    openKeyboardVoiceFallback(recordingTarget);
-                }
-                if (msg) {
-                    recordingTarget === 'example' ? showExSpeechFeedback(msg, 'warning') : showSpeechFeedback(msg, 'warning');
                 }
             };
 
@@ -1530,43 +1554,9 @@
             };
         }
 
-        function openKeyboardVoiceFallback(target) {
-            if (target === 'example') {
-                const box = document.getElementById('ex-voice-keyboard-fallback');
-                const input = document.getElementById('ex-voice-keyboard-input');
-                if (box && input) {
-                    box.classList.remove('hidden');
-                    input.value = '';
-                    setTimeout(() => input.focus(), 80);
-                }
-            } else {
-                const box = document.getElementById('voice-keyboard-fallback');
-                const input = document.getElementById('voice-keyboard-input');
-                if (box && input) {
-                    box.classList.remove('hidden');
-                    input.value = '';
-                    setTimeout(() => input.focus(), 80);
-                }
-            }
-        }
-
-        function submitKeyboardVoice(target) {
-            recordingTarget = target;
-            const input = document.getElementById(target === 'example' ? 'ex-voice-keyboard-input' : 'voice-keyboard-input');
-            if (!input) return;
-            const spokenText = sanitizeText(input.value);
-            if (!spokenText) return;
-            evaluateSpokenChinese([spokenText]);
-        }
-
         function toggleSpeechRecognition(target = 'main') {
             recordingTarget = target;
-            if (!recognition) {
-                const msg = 'Trình duyệt này chưa hỗ trợ Micro web. Hãy bấm biểu tượng Micro trên bàn phím để đọc vào ô bên dưới!';
-                target === 'example' ? showExSpeechFeedback(msg, 'warning') : showSpeechFeedback(msg, 'warning');
-                openKeyboardVoiceFallback(target);
-                return;
-            }
+            if (!recognition) return;
             if ('speechSynthesis' in window) window.speechSynthesis.cancel();
 
             if (isRecording) {
@@ -1577,195 +1567,191 @@
 
             target === 'example' ? hideExSpeechFeedback() : hideSpeechFeedback();
 
-            // Phản hồi trạng thái tức thì ngay khi chạm nút và gọi recognition.start() đồng bộ trong sự kiện click
-            if (target === 'example') {
-                const btn = document.getElementById('ex-mic-btn');
-                const lbl = document.getElementById('ex-mic-label');
-                if (btn) btn.classList.add('recording-pulse', 'bg-red-600');
-                if (lbl) lbl.textContent = 'Đang kết nối mic...';
-            } else {
-                const btn = document.getElementById('mic-btn');
-                const lbl = document.getElementById('mic-label');
-                if (btn) btn.classList.add('recording-pulse', 'bg-red-600');
-                if (lbl) lbl.textContent = 'Đang kết nối mic...';
-            }
-
             try {
                 recognition.start();
             } catch (err) {
                 isRecording = false;
-                const msg = 'Không khởi động được Micro (' + (err.message || 'lỗi trình duyệt') + '). Hãy dùng Micro trên bàn phím bên dưới!';
-                target === 'example' ? showExSpeechFeedback(msg, 'warning') : showSpeechFeedback(msg, 'warning');
-                openKeyboardVoiceFallback(target);
             }
         }
 
         function cleanChinesePunctuation(str) {
-            return (str || '').replace(/[，。！？、；：“”‘’（）《》\s,.!?;:'"()\-]/g, '').trim();
+            return String(str || '')
+                .replace(/[\s，。！？、；：“”‘’（）().,!?'"\-—…·~]/g, '')
+                .trim();
         }
 
         const SINGLE_CHAR_HOMOPHONES = {
-            '好': ['好', '号', '豪', '毫'],
-            '是': ['是', '事', '市', '试', '室', '视', '世'],
-            '不': ['不', '布', '步', '部'],
+            '好': ['好', '号', '浩', '豪'],
+            '是': ['是', '事', '市', '世', '试', '室'],
+            '不': ['不', '步', '部', '布'],
             '我': ['我', '握', '卧'],
             '你': ['你', '拟', '泥'],
-            '他': ['他', '她', '它', '踏'],
-            '她': ['他', '她', '它'],
-            '去': ['去', '趣', '区'],
+            '他': ['他', '她', '它', '塔', '踏'],
+            '她': ['她', '他', '它'],
+            '去': ['去', '趣', '区', '曲'],
             '来': ['来', '莱', '赖'],
-            '吃': ['吃', '池', '迟', '尺'],
-            '喝': ['喝', '河', '合', '和'],
-            '看': ['看', '刊', '勘'],
-            '听': ['听', '厅', '停'],
+            '吃': ['吃', '池', '迟', '持'],
+            '喝': ['喝', '和', '河', '合'],
+            '看': ['看', '刊', '砍'],
+            '听': ['听', '厅', '停', '挺'],
             '说': ['说', '硕'],
-            '买': ['买', '卖', '迈'],
+            '买': ['买', '卖', '麦'],
             '卖': ['卖', '买', '迈'],
             '有': ['有', '友', '又', '右'],
-            '没': ['没', '美', '妹', '每'],
+            '没': ['没', '美', '每', '妹'],
             '大': ['大', '打', '达'],
             '小': ['小', '笑', '校', '效'],
             '多': ['多', '朵', '躲'],
-            '少': ['少', '烧', '稍'],
-            '冷': ['冷', '棱'],
+            '少': ['少', '烧', '绍'],
+            '冷': ['冷', '愣'],
             '热': ['热', '惹'],
-            '忙': ['忙', '盲', '茫'],
-            '累': ['累', '类', '泪'],
-            '饿': ['饿', '鹅', '恶'],
-            '渴': ['渴', '可', '课', '客'],
+            '请': ['请', '清', '轻', '情', '晴'],
+            '问': ['问', '闻', '文', '稳'],
             '对': ['对', '队', '兑'],
             '错': ['错', '措', '挫'],
-            '请': ['请', '清', '轻', '晴'],
-            '问': ['问', '闻', '文', '稳'],
-            '谢': ['谢', '写', '鞋', '血'],
-            '走': ['走', '奏'],
-            '跑': ['跑', '泡', '炮'],
-            '坐': ['坐', '做', '作', '座'],
-            '站': ['站', '占', '战'],
-            '住': ['住', '助', '注', '祝'],
-            '爱': ['爱', '矮', '艾'],
+            '要': ['要', '药', '咬'],
             '想': ['想', '向', '象', '像', '响'],
-            '要': ['要', '药', '咬', '腰'],
-            '会': ['会', '回', '惠', '汇'],
-            '能': ['能', '农'],
-            '行': ['行', '醒', '姓', '兴'],
-            '贵': ['贵', '桂', '跪'],
-            '新': ['新', '心', '信', '辛'],
-            '旧': ['旧', '就', '救', '九', '久'],
-            '快': ['快', '块', '筷'],
-            '慢': ['慢', '漫', '满'],
-            '早': ['早', '找', '造', '草'],
-            '晚': ['晚', '碗', '万', '玩']
+            '爱': ['爱', '矮', '艾'],
+            '家': ['家', '加', '假', '价'],
+            '人': ['人', '认', '任', '仁'],
+            '水': ['水', '睡', '税', '谁'],
+            '钱': ['钱', '前', '千', '浅'],
+            '书': ['书', '输', '树', '数'],
+            '车': ['车', '彻', '撤'],
+            '走': ['走', '奏'],
+            '坐': ['坐', '做', '作', '座'],
+            '住': ['住', '祝', '注', '助'],
+            '叫': ['叫', '教', '觉', '交', '较'],
+            '会': ['会', '回', '汇', '惠'],
+            '能': ['能', '弄'],
+            '太': ['太', '台', '态', '抬'],
+            '很': ['很', '恨', '狠']
         };
 
-        function calculateSimilarity(target, spoken) {
-            const t = cleanChinesePunctuation(target);
-            const s = cleanChinesePunctuation(spoken);
-            if (!t || !s) return 0;
-            if (t === s) return 100;
+        function calculateChineseSimilarity(expected, actual) {
+            const exp = cleanChinesePunctuation(expected);
+            const act = cleanChinesePunctuation(actual);
+            if (!exp || !act) return 0;
+            if (exp === act || act.includes(exp)) return 100;
 
-            if (t.length === 1) {
-                if (s.includes(t)) return 100;
-                const homophones = SINGLE_CHAR_HOMOPHONES[t];
-                if (homophones && homophones.some(ch => s.includes(ch))) {
-                    return 95;
+            if (exp.length === 1) {
+                const homophones = SINGLE_CHAR_HOMOPHONES[exp] || [exp];
+                for (const h of homophones) {
+                    if (act.includes(h)) return 100;
                 }
+                return 0;
             }
 
-            let matches = 0;
-            const sChars = s.split('');
-            for (const ch of t) {
-                const idx = sChars.indexOf(ch);
+            let matchedChars = 0;
+            const actChars = act.split('');
+            for (const ch of exp) {
+                const idx = actChars.indexOf(ch);
                 if (idx !== -1) {
-                    matches++;
-                    sChars.splice(idx, 1);
+                    matchedChars++;
+                    actChars.splice(idx, 1);
                 }
             }
-            return Math.round((matches / Math.max(t.length, s.length)) * 100);
+            return Math.round((matchedChars / exp.length) * 100);
         }
 
         function evaluateSpokenChinese(transcripts) {
             const card = currentCard();
             if (!card) return;
 
-            const targetText = recordingTarget === 'example' ? (card.ex_hanzi || '') : card.hanzi;
-            let bestScore = 0;
-            let bestText = transcripts[0] || '';
+            const isExampleMode = recordingTarget === 'example';
+            const targetHanzi = isExampleMode ? card.ex_hanzi : card.hanzi;
+            if (!targetHanzi) return;
 
-            transcripts.forEach(text => {
-                const score = calculateSimilarity(targetText, text);
+            let bestTranscript = transcripts[0];
+            let bestScore = 0;
+
+            for (const t of transcripts) {
+                const score = calculateChineseSimilarity(targetHanzi, t);
                 if (score > bestScore) {
                     bestScore = score;
-                    bestText = text;
+                    bestTranscript = t;
                 }
-            });
+            }
 
-            if (recordingTarget === 'example') {
-                if (bestScore >= 80) {
+            const expClean = cleanChinesePunctuation(targetHanzi);
+            const passThreshold = expClean.length <= 2 ? 100 : 75;
+            const isCorrect = bestScore >= passThreshold;
+
+            if (isExampleMode) {
+                if (isCorrect) {
                     playBeep(true);
-                    showExSpeechFeedback(`Chính xác (${bestScore}%)! Bạn đọc: "${bestText}"`, 'success');
+                    const nextStepMsg = writingRequired
+                        ? `🎉 Chuẩn xác (${bestScore}%)! Đang lật sang Mặt 3 luyện viết...`
+                        : `🎉 Chuẩn xác (${bestScore}%)! Đã mở khóa thẻ tiếp theo.`;
+                    showExSpeechFeedback('success', `${nextStepMsg} Bạn đọc: "<b>${escapeHtml(bestTranscript)}</b>"`);
                     unlockExampleChallenge();
                 } else {
                     playBeep(false);
-                    showExSpeechFeedback(`Chưa khớp (${bestScore}%). Máy nghe được: "${bestText}". Hãy đọc lại câu ví dụ!`, 'error');
+                    triggerCardShake();
+                    showExSpeechFeedback('error', `❌ Chưa khớp (${bestScore}%). Máy nghe: "<b>${escapeHtml(bestTranscript)}</b>". Hãy đọc lại câu ví dụ!`);
                 }
                 return;
             }
 
-            if (bestScore >= 80) {
+            if (isCorrect) {
                 playBeep(true);
-                showSpeechFeedback(`Chính xác (${bestScore}%)! Bạn đọc: "${bestText}"`, 'success');
-                setTimeout(() => flipToStage('back'), 400);
+                showSpeechFeedback('success', `🎉 Chính xác (${bestScore}%)! Bạn đọc: "<b>${escapeHtml(bestTranscript)}</b>"`);
+                setTimeout(() => {
+                    if (cardStage === 'front') {
+                        flipToStage('back');
+                        speakChinese(card.hanzi, 0.95);
+                    }
+                }, 450);
             } else {
                 playBeep(false);
                 triggerCardShake();
-                showSpeechFeedback(`Chưa khớp (${bestScore}%). Máy nghe được: "${bestText}". Thử lại hoặc bấm Xem đáp án!`, 'error');
+                showSpeechFeedback('error', `❌ Chưa khớp (${bestScore}%). Máy nghe được: "<b>${escapeHtml(bestTranscript)}</b>". Hãy thử đọc lại!`);
             }
         }
 
         function triggerCardShake() {
-            const front = document.getElementById('card-front');
-            front.classList.remove('animate-card-shake', 'border-rose-500');
-            void front.offsetWidth;
-            front.classList.add('animate-card-shake', 'border-rose-500');
-            setTimeout(() => front.classList.remove('border-rose-500'), 1200);
+            const wrapper = document.getElementById('card-wrapper');
+            wrapper.classList.remove('animate-card-shake');
+            void wrapper.offsetWidth;
+            wrapper.classList.add('animate-card-shake');
         }
 
-        function showSpeechFeedback(msg, type) {
-            const el = document.getElementById('speech-feedback');
-            el.classList.remove('hidden', 'bg-emerald-50', 'text-emerald-700', 'bg-rose-50', 'text-rose-700', 'bg-amber-50', 'text-amber-700');
-            if (type === 'success') el.classList.add('bg-emerald-50', 'text-emerald-700', 'dark:bg-emerald-950/70', 'dark:text-emerald-300');
-            else if (type === 'error') el.classList.add('bg-rose-50', 'text-rose-700', 'dark:bg-rose-950/70', 'dark:text-rose-300');
-            else el.classList.add('bg-amber-50', 'text-amber-700', 'dark:bg-amber-950/70', 'dark:text-amber-300');
-            el.textContent = msg;
+        function showSpeechFeedback(type, html) {
+            const box = document.getElementById('speech-feedback');
+            box.classList.remove('hidden', 'bg-emerald-50', 'text-emerald-700', 'border-emerald-200', 'bg-rose-50', 'text-rose-700', 'border-rose-200', 'bg-slate-100', 'text-slate-600');
+            box.classList.add('border');
+            if (type === 'success') {
+                box.classList.add('bg-emerald-50', 'text-emerald-700', 'border-emerald-200', 'dark:bg-emerald-950/60', 'dark:text-emerald-300', 'dark:border-emerald-800');
+            } else if (type === 'error') {
+                box.classList.add('bg-rose-50', 'text-rose-700', 'border-rose-200', 'dark:bg-rose-950/60', 'dark:text-rose-300', 'dark:border-rose-800');
+            } else {
+                box.classList.add('bg-slate-100', 'text-slate-700', 'border-slate-200', 'dark:bg-slate-800', 'dark:text-slate-300', 'dark:border-slate-700');
+            }
+            box.innerHTML = html;
         }
 
         function hideSpeechFeedback() {
-            const el = document.getElementById('speech-feedback');
-            if (el) el.classList.add('hidden');
+            const box = document.getElementById('speech-feedback');
+            if (box) box.classList.add('hidden');
         }
 
-        function showExSpeechFeedback(msg, type) {
-            const el = document.getElementById('ex-speech-feedback');
-            el.classList.remove('hidden', 'bg-emerald-50', 'text-emerald-700', 'bg-rose-50', 'text-rose-700', 'bg-amber-50', 'text-amber-700');
-            if (type === 'success') el.classList.add('bg-emerald-50', 'text-emerald-700', 'dark:bg-emerald-950/70', 'dark:text-emerald-300');
-            else if (type === 'error') el.classList.add('bg-rose-50', 'text-rose-700', 'dark:bg-rose-950/70', 'dark:text-rose-300');
-            else el.classList.add('bg-amber-50', 'text-amber-700', 'dark:bg-amber-950/70', 'dark:text-amber-300');
-            el.textContent = msg;
+        function showExSpeechFeedback(type, html) {
+            const box = document.getElementById('ex-speech-feedback');
+            if (!box) return;
+            box.classList.remove('hidden', 'bg-emerald-100/80', 'text-emerald-800', 'bg-rose-100/80', 'text-rose-800', 'bg-slate-200/80', 'text-slate-700');
+            if (type === 'success') {
+                box.classList.add('bg-emerald-100/80', 'text-emerald-800', 'dark:bg-emerald-950/80', 'dark:text-emerald-300');
+            } else if (type === 'error') {
+                box.classList.add('bg-rose-100/80', 'text-rose-800', 'dark:bg-rose-950/80', 'dark:text-rose-300');
+            } else {
+                box.classList.add('bg-slate-200/80', 'text-slate-700', 'dark:bg-slate-700', 'dark:text-slate-200');
+            }
+            box.innerHTML = html;
         }
 
         function hideExSpeechFeedback() {
-            const el = document.getElementById('ex-speech-feedback');
-            if (el) el.classList.add('hidden');
-        }
-
-        function speakChinese(text, rate = 0.95) {
-            if (!text || !('speechSynthesis' in window)) return;
-            window.speechSynthesis.cancel();
-            const utter = new SpeechSynthesisUtterance(text);
-            utter.lang = 'zh-CN';
-            utter.rate = rate;
-            window.speechSynthesis.speak(utter);
+            const box = document.getElementById('ex-speech-feedback');
+            if (box) box.classList.add('hidden');
         }
 
         function playBeep(isSuccess) {
@@ -1775,267 +1761,166 @@
                 const gain = ctx.createGain();
                 osc.connect(gain);
                 gain.connect(ctx.destination);
-                osc.type = 'sine';
-                osc.frequency.setValueAtTime(isSuccess ? 660 : 220, ctx.currentTime);
+                osc.type = isSuccess ? 'sine' : 'sawtooth';
+                osc.frequency.setValueAtTime(isSuccess ? 587.33 : 190, ctx.currentTime);
                 if (isSuccess) osc.frequency.setValueAtTime(880, ctx.currentTime + 0.1);
                 gain.gain.setValueAtTime(0.12, ctx.currentTime);
-                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
+                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.28);
                 osc.start();
-                osc.stop(ctx.currentTime + 0.25);
-            } catch (e) {}
-        }
-
-        async function createNewTopic() {
-            const title = sanitizeText(document.getElementById('new-topic-title').value);
-            const icon = sanitizeText(document.getElementById('new-topic-icon').value) || '📚';
-            if (!title) {
-                showToast('Vui lòng nhập tên chủ đề!', 'warning');
-                return;
-            }
-
-            if (supabaseClient) {
-                const { data, error } = await supabaseClient.from('topics').insert([{ title, icon }]).select().single();
-                if (error) {
-                    showToast('Lỗi tạo chủ đề trên Supabase: ' + error.message, 'error');
-                    return;
-                }
-                topics.push(data);
-                currentTopicId = data.id;
-            } else {
-                const newTopic = { id: 'local-' + Date.now(), title, icon };
-                topics.push(newTopic);
-                currentTopicId = newTopic.id;
-                saveLocalFallback();
-            }
-
-            document.getElementById('new-topic-title').value = '';
-            closeModal('topic-modal');
-            restoreTopicProgress(currentTopicId);
-            saveTopicProgress();
-            renderTopics();
-            renderCard();
-            showToast(`Đã tạo chủ đề "${title}"!`, 'success');
-        }
-
-        async function confirmDeleteTopic() {
-            const activeTopic = topics.find(t => String(t.id) === String(currentTopicId));
-            if (!activeTopic) return;
-
-            openConfirmDelete(
-                'Xóa chủ đề?',
-                `Bạn có chắc muốn xóa chủ đề "${activeTopic.title}" và toàn bộ thẻ bên trong không?`,
-                async () => {
-                    if (supabaseClient) {
-                        const { error } = await supabaseClient.from('topics').delete().eq('id', activeTopic.id);
-                        if (error) {
-                            console.error('Lỗi xóa chủ đề:', error.message);
-                            return;
-                        }
-                    }
-
-                    topics = topics.filter(t => String(t.id) !== String(activeTopic.id));
-                    cards = cards.filter(c => String(c.topic_id) !== String(activeTopic.id));
-                    pinnedTopicIds = pinnedTopicIds.filter(id => id !== String(activeTopic.id));
-                    localStorage.setItem('hanngu_pinned_topics', JSON.stringify(pinnedTopicIds));
-                    delete topicProgressMap[activeTopic.id];
-                    localStorage.setItem('hanngu_progress_by_topic', JSON.stringify(topicProgressMap));
-                    saveLocalFallback();
-                    currentTopicId = topics.length > 0 ? topics[0].id : null;
-                    restoreTopicProgress(currentTopicId);
-                    saveTopicProgress();
-                    renderTopics();
-                    renderCard();
-                }
-            );
+                osc.stop(ctx.currentTime + 0.28);
+            } catch (_) {}
         }
 
         function openAddCardModal() {
-            if (topics.length === 0) {
-                showToast('Hãy tạo ít nhất 1 chủ đề trước khi thêm thẻ!', 'warning');
-                openModal('topic-modal');
-                return;
-            }
-            const select = document.getElementById('card-topic-select');
-            select.innerHTML = '';
-            topics.forEach(t => {
-                const opt = document.createElement('option');
-                opt.value = t.id;
-                opt.textContent = `${t.icon || '📚'} ${t.title}`;
-                if (t.id === currentTopicId) opt.selected = true;
-                select.appendChild(opt);
-            });
+            renderTopics();
             openModal('add-card-modal');
         }
 
         async function saveNewCard() {
             const topic_id = document.getElementById('card-topic-select').value;
             const card_type = document.getElementById('card-type-select').value;
-            const hanzi = sanitizeText(document.getElementById('card-hanzi-input').value);
-            const pinyin = sanitizeText(document.getElementById('card-pinyin-input').value);
-            const meaning = sanitizeText(document.getElementById('card-meaning-input').value);
-            const ex_hanzi = sanitizeText(document.getElementById('card-ex-hanzi-input').value);
-            const ex_pinyin = sanitizeText(document.getElementById('card-ex-pinyin-input').value);
-            const ex_meaning = sanitizeText(document.getElementById('card-ex-meaning-input').value);
+            const hanzi = document.getElementById('card-hanzi-input').value.trim();
+            const pinyin = document.getElementById('card-pinyin-input').value.trim();
+            const meaning = document.getElementById('card-meaning-input').value.trim();
+            const ex_hanzi = document.getElementById('card-ex-hanzi-input').value.trim();
+            const ex_pinyin = document.getElementById('card-ex-pinyin-input').value.trim();
+            const ex_meaning = document.getElementById('card-ex-meaning-input').value.trim();
 
-            if (!hanzi || !pinyin || !meaning) {
-                showToast('Vui lòng nhập đầy đủ Chữ Hán, Pinyin và Nghĩa tiếng Việt!', 'warning');
-                return;
-            }
+            if (!hanzi || !pinyin || !meaning) return;
 
-            const payload = { topic_id, card_type, hanzi, pinyin, meaning, ex_hanzi, ex_pinyin, ex_meaning };
+            const newCardObj = { topic_id, card_type, hanzi, pinyin, meaning, ex_hanzi, ex_pinyin, ex_meaning };
 
-            if (supabaseClient) {
-                const { data, error } = await supabaseClient.from('cards').insert([payload]).select().single();
-                if (error) {
-                    showToast('Lỗi lưu thẻ lên Supabase: ' + error.message, 'error');
-                    return;
+            if (supabaseClient && !String(topic_id).startsWith('local-')) {
+                const { data, error } = await supabaseClient.from('cards').insert([newCardObj]).select().single();
+                if (!error && data) {
+                    cards.push(data);
+                } else {
+                    cards.push({ id: 'local-' + Date.now(), ...newCardObj });
+                    saveToLocalCache();
                 }
-                cards.push(data);
             } else {
-                cards.push({ id: 'c-' + Date.now(), ...payload });
-                saveLocalFallback();
+                cards.push({ id: 'local-' + Date.now(), ...newCardObj });
+                saveToLocalCache();
             }
 
             ['card-hanzi-input', 'card-pinyin-input', 'card-meaning-input', 'card-ex-hanzi-input', 'card-ex-pinyin-input', 'card-ex-meaning-input'].forEach(id => {
                 document.getElementById(id).value = '';
             });
-            closeModal('add-card-modal');
+
             currentTopicId = topic_id;
+            closeModal('add-card-modal');
             renderTopics();
             renderCard();
-            showToast('Đã thêm thẻ mới thành công!', 'success');
-        }
-
-        async function deleteCurrentCard(e) {
-            if (e) e.stopPropagation();
-            const card = currentCard();
-            if (!card) return;
-
-            openConfirmDelete(
-                'Xóa thẻ học?',
-                `Bạn có chắc muốn xóa thẻ "${card.hanzi} - ${card.meaning}" không?`,
-                async () => {
-                    if (supabaseClient) {
-                        const { error } = await supabaseClient.from('cards').delete().eq('id', card.id);
-                        if (error) {
-                            console.error('Lỗi xóa thẻ:', error.message);
-                            return;
-                        }
-                    }
-
-                    cards = cards.filter(c => String(c.id) !== String(card.id));
-                    saveLocalFallback();
-                    renderTopics();
-                    renderCard();
-                }
-            );
         }
 
         function downloadExcelTemplate() {
-            const sampleRows = [
+            const templateData = [
                 {
-                    'Chủ đề': 'Chào hỏi cơ bản',
-                    'Loại thẻ': 'Từ vựng',
-                    'Chữ Hán': '早上好',
-                    'Pinyin': 'zǎoshang hǎo',
-                    'Nghĩa tiếng Việt': 'Chào buổi sáng',
-                    'Câu ví dụ (Hán)': '老师，早上好！',
-                    'Pinyin ví dụ': 'Lǎoshī, zǎoshang hǎo!',
-                    'Nghĩa ví dụ': 'Chào buổi sáng thầy/cô giáo!'
+                    "Chủ đề": "Mua sắm & Trả giá",
+                    "Loại thẻ": "Từ vựng",
+                    "Chữ Hán": "多少钱",
+                    "Pinyin": "duōshao qián",
+                    "Nghĩa tiếng Việt": "Bao nhiêu tiền?",
+                    "Câu ví dụ (Hán)": "请问，这件衣服多少钱？",
+                    "Pinyin ví dụ": "Qǐngwèn, zhè jiàn yīfu duōshao qián?",
+                    "Nghĩa ví dụ": "Xin hỏi, bộ quần áo này bao nhiêu tiền?"
                 },
                 {
-                    'Chủ đề': 'Du lịch & Mua sắm',
-                    'Loại thẻ': 'Câu giao tiếp',
-                    'Chữ Hán': '这个多少钱',
-                    'Pinyin': 'zhège duōshao qián',
-                    'Nghĩa tiếng Việt': 'Cái này bao nhiêu tiền?',
-                    'Câu ví dụ (Hán)': '老板，请问这个多少钱？',
-                    'Pinyin ví dụ': 'Lǎobǎn, qǐngwèn zhège duōshao qián?',
-                    'Nghĩa ví dụ': 'Ông chủ ơi, xin hỏi cái này bao nhiêu tiền?'
+                    "Chủ đề": "Mua sắm & Trả giá",
+                    "Loại thẻ": "Câu giao tiếp",
+                    "Chữ Hán": "太贵了，便宜一点吧",
+                    "Pinyin": "tài guì le, piányi yìdiǎn ba",
+                    "Nghĩa tiếng Việt": "Đắt quá rồi, rẻ hơn một chút đi",
+                    "Câu ví dụ (Hán)": "老板，这个太贵了，便宜一点吧！",
+                    "Pinyin ví dụ": "Lǎobǎn, zhège tài guì le, piányi yìdiǎn ba!",
+                    "Nghĩa ví dụ": "Ông chủ ơi, cái này đắt quá, bớt chút đi!"
                 },
                 {
-                    'Chủ đề': 'Nhà hàng & Ẩm thực',
-                    'Loại thẻ': 'Câu giao tiếp',
-                    'Chữ Hán': '请给我菜单',
-                    'Pinyin': 'qǐng gěi wǒ càidān',
-                    'Nghĩa tiếng Việt': 'Làm ơn cho tôi xem thực đơn',
-                    'Câu ví dụ (Hán)': '服务员，请给我菜单，谢谢！',
-                    'Pinyin ví dụ': 'Fúwùyuán, qǐng gěi wǒ càidān, xièxie!',
-                    'Nghĩa ví dụ': 'Phục vụ ơi, làm ơn cho tôi thực đơn, cảm ơn!'
+                    "Chủ đề": "Nhà hàng & Ẩm thực",
+                    "Loại thẻ": "Câu giao tiếp",
+                    "Chữ Hán": "我要点菜",
+                    "Pinyin": "wǒ yào diǎn cài",
+                    "Nghĩa tiếng Việt": "Tôi muốn gọi món",
+                    "Câu ví dụ (Hán)": "服务员，我要点菜，请给我菜单。",
+                    "Pinyin ví dụ": "Fúwùyuán, wǒ yào diǎn cài, qǐng gěi wǒ càidān.",
+                    "Nghĩa ví dụ": "Phục vụ ơi, tôi muốn gọi món, vui lòng đưa thực đơn cho tôi."
                 }
             ];
-            const ws = XLSX.utils.json_to_sheet(sampleRows);
-            ws['!cols'] = [
-                { wch: 22 }, { wch: 16 }, { wch: 20 }, { wch: 24 },
-                { wch: 28 }, { wch: 30 }, { wch: 34 }, { wch: 36 }
+
+            const worksheet = XLSX.utils.json_to_sheet(templateData);
+            worksheet['!cols'] = [
+                { wch: 22 }, { wch: 16 }, { wch: 22 }, { wch: 25 },
+                { wch: 28 }, { wch: 32 }, { wch: 34 }, { wch: 36 }
             ];
-            const wb = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(wb, ws, 'Mau_Tu_Vung_Tieng_Trung');
-            XLSX.writeFile(wb, 'HanNgu_PhanXa_File_Mau.xlsx');
-            showToast('Đã tải xuống file Excel mẫu!', 'success');
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, "Mau_Tu_Vung_Tieng_Trung");
+            XLSX.writeFile(workbook, "HanNgu_PhanXa_File_Mau.xlsx");
         }
 
         function handleExcelUpload(event) {
             const input = event.target;
-            const file = input.files[0];
+            const file = input.files && input.files[0];
             if (!file) return;
 
             pendingExcelRows = [];
             const previewSection = document.getElementById('excel-preview-section');
             const tbody = document.getElementById('excel-preview-body');
-            previewSection.classList.add('hidden');
-            tbody.innerHTML = '';
+            if (previewSection) previewSection.classList.add('hidden');
+            if (tbody) tbody.innerHTML = '';
 
             const reader = new FileReader();
-            reader.onload = (e) => {
+            reader.onload = function (e) {
                 try {
                     const data = new Uint8Array(e.target.result);
                     const workbook = XLSX.read(data, { type: 'array' });
                     const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
-                    const rows = XLSX.utils.sheet_to_json(firstSheet);
+                    const rows = XLSX.utils.sheet_to_json(firstSheet, { defval: "" });
 
-                    pendingExcelRows = rows.map(r => ({
-                        topicTitle: sanitizeText(r['Chủ đề'] || r['Chu de'] || 'Chủ đề chung'),
-                        card_type: sanitizeText(r['Loại thẻ'] || r['Loai the'] || 'Từ vựng') === 'Câu giao tiếp' ? 'Câu giao tiếp' : 'Từ vựng',
-                        hanzi: sanitizeText(r['Chữ Hán'] || r['Chu Han'] || ''),
-                        pinyin: sanitizeText(r['Pinyin'] || ''),
-                        meaning: sanitizeText(r['Nghĩa tiếng Việt'] || r['Nghia tieng Viet'] || ''),
-                        ex_hanzi: sanitizeText(r['Câu ví dụ (Hán)'] || r['Cau vi du'] || ''),
-                        ex_pinyin: sanitizeText(r['Pinyin ví dụ'] || ''),
-                        ex_meaning: sanitizeText(r['Nghĩa ví dụ'] || '')
-                    })).filter(item => item.hanzi && item.meaning);
+                    pendingExcelRows = rows.map(r => {
+                        const topicName = String(r['Chủ đề'] || r['Topic'] || r['Chu de'] || 'Chủ đề chung').trim();
+                        const rawType = String(r['Loại thẻ'] || r['Type'] || r['Loai the'] || 'Từ vựng').trim();
+                        const cardType = rawType.toLowerCase().includes('câu') ? 'Câu giao tiếp' : 'Từ vựng';
+                        return {
+                            topicTitle: topicName || 'Chủ đề chung',
+                            card_type: cardType,
+                            hanzi: String(r['Chữ Hán'] || r['Hanzi'] || r['Chu Han'] || '').trim(),
+                            pinyin: String(r['Pinyin'] || r['Phiên âm'] || '').trim(),
+                            meaning: String(r['Nghĩa tiếng Việt'] || r['Nghĩa'] || r['Meaning'] || '').trim(),
+                            ex_hanzi: String(r['Câu ví dụ (Hán)'] || r['Ví dụ'] || r['Example'] || '').trim(),
+                            ex_pinyin: String(r['Pinyin ví dụ'] || '').trim(),
+                            ex_meaning: String(r['Nghĩa ví dụ'] || '').trim()
+                        };
+                    }).filter(item => item.hanzi && item.meaning);
 
                     if (pendingExcelRows.length === 0) {
-                        showToast('Không tìm thấy dòng hợp lệ (cần có cột Chữ Hán và Nghĩa tiếng Việt)!', 'error');
+                        input.value = '';
                         return;
                     }
 
                     document.getElementById('excel-preview-count').textContent = pendingExcelRows.length;
-                    pendingExcelRows.forEach((row, index) => {
-                        const tr = document.createElement('tr');
-                        tr.className = 'hover:bg-slate-50 dark:hover:bg-slate-800/60';
-                        tr.innerHTML = `
-                            <td class="p-2 text-slate-400 whitespace-nowrap">${index + 1}</td>
-                            <td class="p-2 font-medium whitespace-nowrap">${row.topicTitle}</td>
-                            <td class="p-2 whitespace-nowrap">${row.card_type}</td>
-                            <td class="p-2 font-chinese font-semibold whitespace-nowrap">${row.hanzi}</td>
-                            <td class="p-2 whitespace-nowrap">${row.pinyin}</td>
-                            <td class="p-2 whitespace-nowrap">${row.meaning}</td>
-                            <td class="p-2 font-chinese whitespace-nowrap">${row.ex_hanzi || '-'}</td>
-                            <td class="p-2 whitespace-nowrap">${row.ex_pinyin || '-'}</td>
-                            <td class="p-2 whitespace-nowrap">${row.ex_meaning || '-'}</td>
-                        `;
-                        tbody.appendChild(tr);
-                    });
+                    tbody.innerHTML = pendingExcelRows.map((row, idx) => `
+                        <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/60 whitespace-nowrap">
+                            <td class="p-2 text-slate-400 font-medium">${idx + 1}</td>
+                            <td class="p-2 font-semibold text-rose-600 dark:text-rose-400">${escapeHtml(row.topicTitle)}</td>
+                            <td class="p-2">${escapeHtml(row.card_type)}</td>
+                            <td class="p-2 font-chinese font-bold text-sm">${escapeHtml(row.hanzi)}</td>
+                            <td class="p-2 text-slate-600 dark:text-slate-300">${escapeHtml(row.pinyin)}</td>
+                            <td class="p-2 font-medium">${escapeHtml(row.meaning)}</td>
+                            <td class="p-2 font-chinese text-slate-700 dark:text-slate-200">${escapeHtml(row.ex_hanzi || '-')}</td>
+                            <td class="p-2 text-slate-500 dark:text-slate-400">${escapeHtml(row.ex_pinyin || '-')}</td>
+                            <td class="p-2 text-slate-600 dark:text-slate-300">${escapeHtml(row.ex_meaning || '-')}</td>
+                        </tr>
+                    `).join('');
+
                     previewSection.classList.remove('hidden');
                 } catch (err) {
-                    showToast('Lỗi đọc file Excel: ' + err.message, 'error');
+                    console.error(err);
+                    pendingExcelRows = [];
                 } finally {
                     input.value = '';
                 }
             };
-            reader.onerror = () => {
-                showToast('Không thể đọc file này, vui lòng thử lại!', 'error');
+            reader.onerror = function () {
                 input.value = '';
             };
             reader.readAsArrayBuffer(file);
@@ -2043,57 +1928,79 @@
 
         async function confirmImportExcel() {
             if (pendingExcelRows.length === 0) return;
+
             const btn = document.getElementById('confirm-excel-btn');
             btn.disabled = true;
-            btn.textContent = 'Đang nhập dữ liệu...';
+            btn.textContent = 'Đang lưu dữ liệu...';
 
             try {
-                const uniqueTopicNames = [...new Set(pendingExcelRows.map(r => r.topicTitle))];
-                for (const name of uniqueTopicNames) {
-                    const exists = topics.find(t => t.title.toLowerCase() === name.toLowerCase());
-                    if (!exists) {
+                const uniqueTopicTitles = [...new Set(pendingExcelRows.map(r => r.topicTitle))];
+                const topicMap = {};
+
+                topics.forEach(t => {
+                    topicMap[t.title.toLowerCase()] = t.id;
+                });
+
+                for (const title of uniqueTopicTitles) {
+                    if (!topicMap[title.toLowerCase()]) {
                         if (supabaseClient) {
-                            const { data, error } = await supabaseClient.from('topics').insert([{ title: name, icon: '📑' }]).select().single();
-                            if (!error && data) topics.push(data);
-                        } else {
-                            topics.push({ id: 'local-' + Date.now() + Math.random(), title: name, icon: '📑' });
+                            const { data, error } = await supabaseClient
+                                .from('topics')
+                                .insert([{ title, icon: '📘' }])
+                                .select()
+                                .single();
+                            if (!error && data) {
+                                topics.push(data);
+                                topicMap[title.toLowerCase()] = data.id;
+                                continue;
+                            }
                         }
+                        const localTopic = { id: 'local-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6), title, icon: '📘' };
+                        topics.push(localTopic);
+                        topicMap[title.toLowerCase()] = localTopic.id;
                     }
                 }
 
-                const cardsToInsert = pendingExcelRows.map(r => {
-                    const topicObj = topics.find(t => t.title.toLowerCase() === r.topicTitle.toLowerCase()) || topics[0];
-                    return {
-                        topic_id: topicObj.id,
-                        card_type: r.card_type,
-                        hanzi: r.hanzi,
-                        pinyin: r.pinyin,
-                        meaning: r.meaning,
-                        ex_hanzi: r.ex_hanzi,
-                        ex_pinyin: r.ex_pinyin,
-                        ex_meaning: r.ex_meaning
-                    };
-                });
+                const cardsToInsert = pendingExcelRows.map(r => ({
+                    topic_id: topicMap[r.topicTitle.toLowerCase()],
+                    card_type: r.card_type,
+                    hanzi: r.hanzi,
+                    pinyin: r.pinyin || '',
+                    meaning: r.meaning,
+                    ex_hanzi: r.ex_hanzi || '',
+                    ex_pinyin: r.ex_pinyin || '',
+                    ex_meaning: r.ex_meaning || ''
+                }));
 
                 if (supabaseClient) {
-                    const { data, error } = await supabaseClient.from('cards').insert(cardsToInsert).select();
-                    if (error) throw error;
-                    if (data) cards.push(...data);
+                    const cloudCards = cardsToInsert.filter(c => !String(c.topic_id).startsWith('local-'));
+                    if (cloudCards.length > 0) {
+                        const { data, error } = await supabaseClient.from('cards').insert(cloudCards).select();
+                        if (!error && data) {
+                            cards.push(...data);
+                        } else {
+                            throw error;
+                        }
+                    }
                 } else {
-                    cardsToInsert.forEach((c, idx) => cards.push({ id: 'c-' + Date.now() + '-' + idx, ...c }));
-                    saveLocalFallback();
+                    cardsToInsert.forEach((c, idx) => {
+                        cards.push({ id: 'local-' + Date.now() + '-' + idx, ...c });
+                    });
+                    saveToLocalCache();
                 }
 
-                showToast(`Đã nhập thành công ${cardsToInsert.length} thẻ từ Excel!`, 'success');
+                const firstImportedTopicId = topicMap[uniqueTopicTitles[0].toLowerCase()];
+                if (firstImportedTopicId) currentTopicId = firstImportedTopicId;
+                currentIndex = 0;
+
                 pendingExcelRows = [];
                 document.getElementById('excel-preview-section').classList.add('hidden');
                 document.getElementById('excel-file-input').value = '';
                 closeModal('excel-modal');
-                if (topics.length > 0 && !currentTopicId) currentTopicId = topics[0].id;
                 renderTopics();
                 renderCard();
             } catch (err) {
-                showToast('Lỗi khi lưu dữ liệu Excel: ' + err.message, 'error');
+                console.error(err);
             } finally {
                 btn.disabled = false;
                 btn.textContent = 'Xác nhận nhập dữ liệu';
@@ -2101,80 +2008,36 @@
         }
 
         function exportCurrentDataToExcel() {
-            if (cards.length === 0) {
-                showToast('Chưa có dữ liệu để xuất!', 'warning');
-                return;
-            }
-            const rows = cards.map(c => {
-                const topic = topics.find(t => t.id === c.topic_id);
-                return {
-                    'Chủ đề': topic ? topic.title : 'Khác',
-                    'Loại thẻ': c.card_type,
-                    'Chữ Hán': c.hanzi,
-                    'Pinyin': c.pinyin,
-                    'Nghĩa tiếng Việt': c.meaning,
-                    'Câu ví dụ (Hán)': c.ex_hanzi || '',
-                    'Pinyin ví dụ': c.ex_pinyin || '',
-                    'Nghĩa ví dụ': c.ex_meaning || ''
-                };
-            });
-            const ws = XLSX.utils.json_to_sheet(rows);
+            if (cards.length === 0) return;
+
+            const topicLookup = {};
+            topics.forEach(t => topicLookup[String(t.id)] = t.title);
+
+            const exportRows = cards.map(c => ({
+                "Chủ đề": topicLookup[String(c.topic_id)] || "Chủ đề chung",
+                "Loại thẻ": c.card_type || "Từ vựng",
+                "Chữ Hán": c.hanzi,
+                "Pinyin": c.pinyin,
+                "Nghĩa tiếng Việt": c.meaning,
+                "Câu ví dụ (Hán)": c.ex_hanzi || "",
+                "Pinyin ví dụ": c.ex_pinyin || "",
+                "Nghĩa ví dụ": c.ex_meaning || ""
+            }));
+
+            const ws = XLSX.utils.json_to_sheet(exportRows);
             const wb = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(wb, ws, 'Du_Lieu_HanNgu');
-            XLSX.writeFile(wb, 'HanNgu_PhanXa_Export.xlsx');
-            showToast('Đã xuất toàn bộ dữ liệu ra file Excel!', 'success');
+            XLSX.utils.book_append_sheet(wb, ws, "Du_Lieu_Tieng_Trung");
+            XLSX.writeFile(wb, "HanNgu_PhanXa_Backup.xlsx");
         }
 
-        function openModal(id) {
-            document.getElementById(id).classList.remove('hidden');
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
         }
-        function closeModal(id) {
-            document.getElementById(id).classList.add('hidden');
-        }
-
-        function toggleDarkMode() {
-            const isDark = document.documentElement.classList.toggle('dark');
-            localStorage.setItem('hanngu_dark_mode', isDark ? '1' : '0');
-            document.getElementById('theme-icon').className = isDark ? 'fa-solid fa-sun text-amber-400' : 'fa-solid fa-moon';
-        }
-
-        function initTheme() {
-            if (localStorage.getItem('hanngu_dark_mode') === '1') {
-                document.documentElement.classList.add('dark');
-                document.getElementById('theme-icon').className = 'fa-solid fa-sun text-amber-400';
-            }
-        }
-
-        document.addEventListener('click', (e) => {
-            const panel = document.getElementById('topic-dropdown-panel');
-            const toggleBtn = document.getElementById('topic-menu-toggle');
-            if (panel && !panel.classList.contains('hidden')) {
-                if (!panel.contains(e.target) && (!toggleBtn || !toggleBtn.contains(e.target))) {
-                    toggleTopicMenu(false);
-                }
-            }
-        });
-
-        document.addEventListener('keydown', (e) => {
-            if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
-            if (e.code === 'Space') {
-                e.preventDefault();
-                if (cardStage === 'front') flipToStage('back');
-                else if (cardStage === 'back' && writingRequired && exampleCompleted) flipToStage('writing');
-                else flipToStage('front');
-            } else if (e.code === 'ArrowRight') {
-                nextCard();
-            } else if (e.code === 'ArrowLeft') {
-                prevCard();
-            }
-        });
-
-        window.addEventListener('DOMContentLoaded', async () => {
-            initTheme();
-            initSpeechRecognition();
-            initSupabaseFromStorage();
-            await loadAllData();
-        });
     </script>
 </body>
 </html>
