@@ -510,6 +510,7 @@
         let isRecording = false;
         let recordingTarget = 'main';
         let exampleCompleted = false;
+        let lastInterimTranscripts = [];
 
         const FALLBACK_TOPICS = [
             { id: 'local-1', title: 'Chào hỏi cơ bản', icon: '👋' },
@@ -923,11 +924,13 @@
 
             recognition = new SpeechRecognition();
             recognition.lang = 'zh-CN';
-            recognition.interimResults = false;
-            recognition.maxAlternatives = 3;
+            recognition.interimResults = true;
+            recognition.continuous = false;
+            recognition.maxAlternatives = 5;
 
             recognition.onstart = () => {
                 isRecording = true;
+                lastInterimTranscripts = [];
                 if (recordingTarget === 'example') {
                     const exBtn = document.getElementById('ex-mic-btn');
                     exBtn.classList.add('recording-pulse', 'bg-red-600');
@@ -940,6 +943,7 @@
             };
 
             recognition.onend = () => {
+                const wasRecording = isRecording;
                 isRecording = false;
                 const btn = document.getElementById('mic-btn');
                 btn.classList.remove('recording-pulse', 'bg-red-600');
@@ -950,13 +954,20 @@
                     exBtn.classList.remove('recording-pulse', 'bg-red-600');
                     document.getElementById('ex-mic-label').textContent = 'Đọc câu ví dụ';
                 }
+
+                if (wasRecording && lastInterimTranscripts.length > 0) {
+                    const captured = [...lastInterimTranscripts];
+                    lastInterimTranscripts = [];
+                    evaluateSpokenChinese(captured);
+                }
             };
 
             recognition.onerror = (event) => {
                 isRecording = false;
                 const showFn = recordingTarget === 'example' ? showExSpeechFeedback : showSpeechFeedback;
                 if (event.error === 'no-speech') {
-                    showFn('Chưa nghe rõ giọng của bạn, hãy bấm micro và nói to hơn nhé!', 'warning');
+                    if (lastInterimTranscripts.length > 0) return;
+                    showFn('Chưa nghe rõ giọng của bạn, hãy bấm micro và nói to, dứt khoát hơn nhé!', 'warning');
                 } else if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
                     showFn('Trình duyệt điện thoại đang chặn Micro (cần mở web qua link https:// và cấp quyền Micro trong Cài đặt).', 'error');
                 } else if (event.error === 'network') {
@@ -965,8 +976,26 @@
             };
 
             recognition.onresult = (event) => {
-                const results = Array.from(event.results[0]).map(r => r.transcript);
-                evaluateSpokenChinese(results);
+                const lastIdx = event.results.length - 1;
+                const resultObj = event.results[lastIdx];
+                const transcripts = Array.from(resultObj).map(r => r.transcript).filter(Boolean);
+
+                if (resultObj.isFinal) {
+                    lastInterimTranscripts = [];
+                    evaluateSpokenChinese(transcripts);
+                } else {
+                    lastInterimTranscripts = transcripts;
+                    const card = currentCard();
+                    const targetHanzi = recordingTarget === 'example' ? (card && card.ex_hanzi) : (card && card.hanzi);
+                    if (targetHanzi && cleanChinesePunctuation(targetHanzi).length <= 2) {
+                        const hit = transcripts.some(t => calculateSimilarity(targetHanzi, t) >= 80);
+                        if (hit) {
+                            lastInterimTranscripts = [];
+                            try { recognition.stop(); } catch (e) {}
+                            evaluateSpokenChinese(transcripts);
+                        }
+                    }
+                }
             };
         }
 
@@ -1002,11 +1031,35 @@
             return (str || '').replace(/[，。！？、；：“”‘’（）《》\s,.!?;:'"()\-]/g, '').trim();
         }
 
+        const SINGLE_CHAR_HOMOPHONES = [
+            '好号浩耗豪', '是事市试室视世示式', '不步部布簿', '一医衣依椅以已意易',
+            '有友又右幼', '在再载', '这着者', '他她它踏塔', '我握卧', '你拟泥',
+            '去趣区曲', '来莱赖', '吃池迟持尺', '喝河合和何盒', '看坎砍',
+            '听厅停廷', '说硕', '读独毒度渡', '写谢泄械', '买迈麦卖',
+            '大打达答', '小笑晓校效', '多夺朵躲', '少烧稍哨', '冷愣', '热惹',
+            '高糕膏搞告', '快块筷会', '慢漫曼', '新心欣薪信', '旧就救究',
+            '对队兑', '错措挫', '忙盲茫', '累类泪', '饿恶额', '渴可课客克'
+        ];
+
+        function isSingleCharMatch(targetChar, spokenStr) {
+            if (!targetChar || !spokenStr) return false;
+            if (spokenStr.includes(targetChar)) return true;
+            const group = SINGLE_CHAR_HOMOPHONES.find(g => g.includes(targetChar));
+            if (group) {
+                return Array.from(spokenStr).some(ch => group.includes(ch));
+            }
+            return false;
+        }
+
         function calculateSimilarity(target, spoken) {
             const t = cleanChinesePunctuation(target);
             const s = cleanChinesePunctuation(spoken);
             if (!t || !s) return 0;
             if (t === s) return 100;
+
+            if (t.length === 1) {
+                return isSingleCharMatch(t, s) ? 100 : 0;
+            }
 
             let matches = 0;
             const sChars = s.split('');
