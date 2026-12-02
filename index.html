@@ -234,80 +234,96 @@
 
                         <div id="front-actions" class="flex flex-col items-center gap-2.5 pt-1" onclick="event.stopPropagation()">
                             <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center justify-center gap-2 w-full">
-                                <button id="mic-btn" onclick="toggleSpeechRecognition('main')" class="relative px-3.5 py-3 rounded-2xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-semibold text-xs sm:text-sm shadow-lg shadow-rose-500/25 transition-all flex items-center justify-center gap-1.5">
-                                    <i id="mic-icon" class="fa-solid fa-microphone"></i>
-                                    <span id="mic-label">Đọc tiếng Trung</span>
+                                <button type="button" id="mic-btn" onclick="toggleSpeechRecognition('main')" class="relative px-3.5 py-3 rounded-2xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-semibold text-xs sm:text-sm shadow-lg shadow-rose-500/25 transition-all flex items-center justify-center gap-1.5">
+                                    <i id="mic-icon" class="fa-solid fa-microphone pointer-events-none"></i>
+                                    <span id="mic-label" class="pointer-events-none">Đọc tiếng Trung</span>
                                 </button>
 
-                                <button id="reveal-btn" onclick="flipToStage('back')" class="px-3.5 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs sm:text-sm transition-colors flex items-center justify-center gap-1.5">
-                                    <i class="fa-regular fa-eye"></i>
-                                    <span>Xem đáp án</span>
+                                <button type="button" id="reveal-btn" onclick="flipToStage('back')" class="px-3.5 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs sm:text-sm transition-colors flex items-center justify-center gap-1.5">
+                                    <i class="fa-regular fa-eye pointer-events-none"></i>
+                                    <span class="pointer-events-none">Xem đáp án</span>
                                 </button>
                             </div>
 
                             <div id="speech-feedback" class="hidden w-full rounded-xl px-3 py-2 text-[11px] sm:text-sm text-center font-medium transition-all"></div>
+
+                            <!-- Ô nhập khẩu ngữ dự phòng (dùng Micro của bàn phím Baidu/Sogou/Google) -->
+                            <div id="voice-keyboard-fallback" class="hidden w-full flex items-center gap-1.5 pt-0.5">
+                                <input type="text" id="voice-keyboard-input" placeholder="Bấm Micro trên bàn phím để đọc..." class="flex-1 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-rose-300 dark:border-rose-700 text-xs sm:text-sm font-chinese focus:outline-none focus:border-rose-500" onkeydown="if(event.key==='Enter') submitKeyboardVoice('main')">
+                                <button type="button" onclick="submitKeyboardVoice('main')" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shrink-0">
+                                    Kiểm tra
+                                </button>
+                            </div>
                         </div>
                     </div>
 
-                    <!-- MẶT 2: ĐÁP ÁN & VÍ DỤ MINH HỌA -->
-                    <div id="card-back" class="backface-hidden rotate-y-180 absolute inset-0 bg-gradient-to-br from-white to-slate-50 dark:from-slate-900 dark:to-slate-900/95 rounded-3xl border-2 border-emerald-200/80 dark:border-emerald-900/60 shadow-xl p-4 sm:p-7 flex flex-col justify-between overflow-y-auto">
+                    <!-- MẶT 2: MẶT SAU THẺ (ĐÁP ÁN & VÍ DỤ ỨNG DỤNG) -->
+                    <div id="card-back" class="backface-hidden rotate-y-180 absolute inset-0 bg-gradient-to-br from-white to-slate-50 dark:from-slate-900 dark:to-slate-900/95 rounded-3xl border-2 border-emerald-200/80 dark:border-emerald-900/60 shadow-xl p-4 sm:p-7 flex flex-col justify-between">
                         <div class="flex items-center justify-between gap-2 shrink-0">
                             <span class="px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400">
                                 Mặt 2 · Đáp án & Ví dụ
                             </span>
                             <div class="flex items-center gap-1.5">
-                                <button id="go-writing-face-btn" type="button" onclick="flipToStage('writing'); event.stopPropagation();" class="hidden text-xs font-semibold text-indigo-600 dark:text-indigo-400 flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100">
-                                    <i class="fa-solid fa-pen-nib"></i> Mặt 3: Luyện viết
+                                <button type="button" id="go-writing-face-btn" onclick="flipToStage('writing'); event.stopPropagation();" class="hidden text-xs font-semibold text-indigo-600 dark:text-indigo-400 flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100">
+                                    <i class="fa-solid fa-pen-nib pointer-events-none"></i> Luyện viết
                                 </button>
                                 <button type="button" onclick="flipToStage('front'); event.stopPropagation();" class="text-xs font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
-                                    <i class="fa-solid fa-rotate-left"></i> Mặt 1
+                                    <i class="fa-solid fa-rotate-left pointer-events-none"></i> Mặt 1
                                 </button>
                             </div>
                         </div>
 
-                        <div class="my-auto text-center py-2 flex flex-col items-center">
-                            <div id="back-hanzi" class="font-chinese text-3xl sm:text-5xl font-bold text-slate-900 dark:text-white tracking-wide mb-1">
+                        <div class="my-auto text-center py-2 flex flex-col items-center overflow-y-auto">
+                            <div id="back-hanzi" class="font-chinese text-2xl sm:text-4xl font-bold text-slate-900 dark:text-white tracking-wide mb-1">
                                 你好
                             </div>
-                            <div id="back-pinyin" class="text-sm sm:text-lg font-medium text-rose-600 dark:text-rose-400 mb-1.5">
+                            <div id="back-pinyin" class="text-sm sm:text-base font-medium text-rose-600 dark:text-rose-400 mb-1.5">
                                 nǐ hǎo
                             </div>
-                            <div id="back-meaning" class="text-base sm:text-xl font-bold text-slate-700 dark:text-slate-200 mb-3">
+                            <div id="back-meaning" class="text-base sm:text-lg font-bold text-slate-700 dark:text-slate-200 mb-3">
                                 Xin chào
                             </div>
 
-                            <div class="flex items-center gap-2 mb-3.5" onclick="event.stopPropagation()">
-                                <button type="button" onclick="speakChinese(currentCard().hanzi, 0.95)" class="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/60 dark:hover:bg-rose-900/70 text-rose-600 dark:text-rose-300 text-xs font-semibold flex items-center gap-1.5 transition-colors">
-                                    <i class="fa-solid fa-volume-high"></i> Đọc chuẩn
+                            <div class="flex items-center gap-2 mb-3" onclick="event.stopPropagation()">
+                                <button type="button" onclick="speakChinese(currentCard().hanzi, 0.95)" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/60 dark:hover:bg-rose-900/70 text-rose-600 dark:text-rose-300 text-xs font-semibold flex items-center gap-1.5 transition-colors">
+                                    <i class="fa-solid fa-volume-high pointer-events-none"></i> Đọc chuẩn
                                 </button>
-                                <button type="button" onclick="speakChinese(currentCard().hanzi, 0.6)" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold flex items-center gap-1.5 transition-colors">
-                                    <i class="fa-solid fa-turtle"></i> Đọc chậm
+                                <button type="button" onclick="speakChinese(currentCard().hanzi, 0.6)" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold flex items-center gap-1.5 transition-colors">
+                                    <i class="fa-solid fa-turtle pointer-events-none"></i> Đọc chậm
                                 </button>
                             </div>
 
-                            <div id="back-example-box" class="w-full bg-slate-100/90 dark:bg-slate-800/80 rounded-2xl p-3.5 text-left border-2 border-amber-300/80 dark:border-amber-700/60 transition-colors" onclick="event.stopPropagation()">
+                            <!-- Khung Ví dụ ứng dụng (Bắt buộc đọc đúng để mở khóa thẻ tiếp) -->
+                            <div id="back-example-box" class="w-full bg-amber-50/70 dark:bg-slate-800/80 rounded-2xl p-3 text-left border-2 border-amber-300/80 dark:border-amber-700/60 transition-colors" onclick="event.stopPropagation()">
                                 <div class="flex items-center justify-between gap-2 mb-1">
-                                    <span class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400 flex items-center gap-1">
-                                        <i class="fa-solid fa-fire"></i> Ví dụ ứng dụng
+                                    <span class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400">
+                                        Ví dụ ứng dụng
                                     </span>
-                                    <button type="button" onclick="speakChinese(currentCard().ex_hanzi, 0.9)" class="text-rose-600 dark:text-rose-400 hover:underline text-xs font-semibold flex items-center gap-1 shrink-0">
-                                        <i class="fa-solid fa-volume-low"></i> Nghe câu
+                                    <button type="button" onclick="speakChinese(currentCard().ex_hanzi, 0.9)" class="text-rose-600 dark:text-rose-400 hover:underline text-xs font-semibold flex items-center gap-1">
+                                        <i class="fa-solid fa-volume-low pointer-events-none"></i> Nghe mẫu
                                     </button>
                                 </div>
-                                <p id="back-ex-hanzi" class="font-chinese text-sm sm:text-lg font-bold text-slate-900 dark:text-white leading-snug"></p>
-                                <p id="back-ex-pinyin" class="text-[11px] sm:text-xs text-rose-600 dark:text-rose-400 mt-0.5"></p>
-                                <p id="back-ex-meaning" class="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 mt-0.5"></p>
+                                <p id="back-ex-hanzi" class="font-chinese text-sm sm:text-base font-semibold text-slate-800 dark:text-slate-100"></p>
+                                <p id="back-ex-pinyin" class="text-xs text-rose-600 dark:text-rose-400 mt-0.5"></p>
+                                <p id="back-ex-meaning" class="text-xs text-slate-600 dark:text-slate-400 mt-0.5 mb-2"></p>
 
-                                <div class="mt-2.5 pt-2.5 border-t border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-2">
-                                    <button id="ex-mic-btn" type="button" onclick="toggleSpeechRecognition('example')" class="relative px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 active:scale-95 text-white font-semibold text-xs shadow-sm transition-all flex items-center gap-1.5">
-                                        <i class="fa-solid fa-microphone"></i>
-                                        <span id="ex-mic-label">Đọc câu ví dụ</span>
+                                <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-amber-200/70 dark:border-slate-700">
+                                    <button type="button" id="ex-mic-btn" onclick="toggleSpeechRecognition('example')" class="relative px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 active:scale-95 text-white font-semibold text-xs shadow-sm transition-all flex items-center gap-1.5">
+                                        <i class="fa-solid fa-microphone pointer-events-none"></i>
+                                        <span id="ex-mic-label" class="pointer-events-none">Đọc câu ví dụ</span>
                                     </button>
                                     <button id="skip-ex-btn" type="button" onclick="unlockExampleChallenge()" class="text-[11px] font-semibold text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 underline">
                                         Bỏ qua ví dụ
                                     </button>
                                 </div>
                                 <div id="ex-speech-feedback" class="hidden mt-2 rounded-lg px-2.5 py-1.5 text-[11px] font-medium"></div>
+
+                                <div id="ex-voice-keyboard-fallback" class="hidden mt-2 flex items-center gap-1.5">
+                                    <input type="text" id="ex-voice-keyboard-input" placeholder="Bấm Micro bàn phím đọc câu ví dụ..." class="flex-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-700 text-xs font-chinese focus:outline-none" onkeydown="if(event.key==='Enter') submitKeyboardVoice('example')">
+                                    <button type="button" onclick="submitKeyboardVoice('example')" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold shrink-0">
+                                        Kiểm tra
+                                    </button>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -341,20 +357,20 @@
                                 <div class="relative w-[185px] h-[185px] sm:w-[205px] sm:h-[205px] bg-white rounded-2xl border-2 border-indigo-200 dark:border-indigo-700 shadow-inner overflow-hidden select-none" style="touch-action: none;">
                                     <!-- Lớp 1 (Dưới): Chạy animation hướng dẫn từng nét liên tục, không chặn thao tác -->
                                     <div id="hanzi-writer-guide" class="absolute inset-0 pointer-events-none"></div>
-                                    <!-- Lớp 2 (Trên): Lớp vẽ tay luôn mở khóa để người dùng vẽ đè trực tiếp -->
+                                    <!-- Lớp 2 (Trên): Lớp tương tác vẽ tay trực tiếp của người dùng -->
                                     <div id="hanzi-writer-target" class="absolute inset-0"></div>
                                 </div>
                             </div>
 
-                            <p id="writing-status-text" class="mt-2 text-xs font-semibold text-indigo-700 dark:text-indigo-300 text-center px-2">
-                                Dùng ngón tay hoặc chuột viết theo đúng thứ tự nét
-                            </p>
-                        </div>
+                            <div class="flex items-center justify-center gap-2 mt-2.5">
+                                <button type="button" onclick="loadWritingChar(writingCharIndex)" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center gap-1.5 transition-colors">
+                                    <i class="fa-solid fa-rotate-right"></i> Viết lại
+                                </button>
+                            </div>
 
-                        <div class="flex items-center justify-center gap-2.5 pt-1 shrink-0">
-                            <button type="button" onclick="loadWritingChar(writingCharIndex)" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center gap-1.5 transition-colors">
-                                <i class="fa-solid fa-eraser"></i> Viết lại chữ này
-                            </button>
+                            <p id="writing-status-text" class="mt-1.5 text-[11px] sm:text-xs font-semibold text-indigo-600 dark:text-indigo-400 text-center">
+                                Vẽ đè theo nét hướng dẫn
+                            </p>
                         </div>
                     </div>
                 </div>
@@ -608,6 +624,9 @@
         let isRecording = false;
         let recordingTarget = 'main';
         let lastInterimTranscripts = [];
+        const SPEECH_LANG_CANDIDATES = ['zh-CN', 'cmn-Hans-CN', 'zh-Hans-CN', 'zh'];
+        let speechLangIndex = 0;
+        let receivedAnySpeechResult = false;
 
         const FALLBACK_TOPICS = [
             { id: 'local-1', title: 'Chào hỏi cơ bản', icon: '👋' },
@@ -1155,6 +1174,10 @@
 
             hideSpeechFeedback();
             hideExSpeechFeedback();
+            const mainKbFallback = document.getElementById('voice-keyboard-fallback');
+            const exKbFallback = document.getElementById('ex-voice-keyboard-fallback');
+            if (mainKbFallback) mainKbFallback.classList.add('hidden');
+            if (exKbFallback) exKbFallback.classList.add('hidden');
 
             const hasExample = Boolean(card.ex_hanzi && card.ex_hanzi.trim());
             exampleCompleted = !hasExample;
@@ -1394,22 +1417,30 @@
             const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
             if (!SpeechRecognition) return;
 
+            const isMobileOrTablet = /Android|iPad|iPhone|iPod|Macintosh/i.test(navigator.userAgent);
+
             recognition = new SpeechRecognition();
-            recognition.lang = 'zh-CN';
-            recognition.interimResults = true;
+            recognition.lang = SPEECH_LANG_CANDIDATES[speechLangIndex];
+            // Trên Android/Tablet, tắt interimResults giúp Chrome chốt câu ngay khi ngừng nói
+            recognition.interimResults = !isMobileOrTablet;
+            recognition.continuous = false;
             recognition.maxAlternatives = 5;
 
             recognition.onstart = () => {
                 isRecording = true;
+                receivedAnySpeechResult = false;
                 lastInterimTranscripts = [];
+                const activeLang = SPEECH_LANG_CANDIDATES[speechLangIndex];
                 if (recordingTarget === 'example') {
                     const btn = document.getElementById('ex-mic-btn');
                     btn.classList.add('recording-pulse', 'bg-red-600');
                     document.getElementById('ex-mic-label').textContent = 'Đang nghe...';
+                    showExSpeechFeedback(`🎙️ Đang thu âm (${activeLang})... Hãy đọc câu ví dụ!`, 'info');
                 } else {
                     const btn = document.getElementById('mic-btn');
                     btn.classList.add('recording-pulse', 'bg-red-600');
                     document.getElementById('mic-label').textContent = 'Đang nghe...';
+                    showSpeechFeedback(`🎙️ Đang thu âm (${activeLang})... Hãy đọc tiếng Trung!`, 'info');
                 }
             };
 
@@ -1430,60 +1461,142 @@
                     const captured = [...lastInterimTranscripts];
                     lastInterimTranscripts = [];
                     evaluateSpokenChinese(captured);
+                } else if (!receivedAnySpeechResult) {
+                    // Tự động chuyển sang mã ngôn ngữ tiếp theo cho lần bấm sau (zh-CN -> cmn-Hans-CN -> zh-Hans-CN -> zh)
+                    speechLangIndex = (speechLangIndex + 1) % SPEECH_LANG_CANDIDATES.length;
+                    recognition.lang = SPEECH_LANG_CANDIDATES[speechLangIndex];
+                    const hintMsg = `Chưa bắt được âm thanh. Đã tự đổi kênh thu sang (${recognition.lang}), hãy bấm đọc lại hoặc dùng Micro bàn phím bên dưới!`;
+                    openKeyboardVoiceFallback(recordingTarget);
+                    recordingTarget === 'example' ? showExSpeechFeedback(hintMsg, 'warning') : showSpeechFeedback(hintMsg, 'warning');
                 }
             };
 
             recognition.onerror = (event) => {
                 isRecording = false;
+                receivedAnySpeechResult = true; // tránh đè thông báo ở onend
                 lastInterimTranscripts = [];
+                let msg = '';
+                let needKeyboardVoiceFallback = false;
+
                 if (event.error === 'no-speech') {
-                    const msg = 'Chưa nghe rõ tiếng, hãy nói to và rõ ngay sau khi bấm nút!';
-                    recordingTarget === 'example' ? showExSpeechFeedback(msg, 'warning') : showSpeechFeedback(msg, 'warning');
+                    speechLangIndex = (speechLangIndex + 1) % SPEECH_LANG_CANDIDATES.length;
+                    recognition.lang = SPEECH_LANG_CANDIDATES[speechLangIndex];
+                    msg = `Chưa nghe rõ tiếng (đã chuyển sang mã ${recognition.lang}). Hãy nói to hơn hoặc dùng Micro bàn phím bên dưới!`;
+                    needKeyboardVoiceFallback = true;
                 } else if (event.error === 'not-allowed') {
-                    const msg = 'Trình duyệt chặn Micro. Hãy mở trang qua HTTPS và cấp quyền Micro!';
-                    recordingTarget === 'example' ? showExSpeechFeedback(msg, 'error') : showSpeechFeedback(msg, 'error');
+                    msg = 'Trình duyệt chặn Micro. Hãy mở trang qua HTTPS hoặc dùng Micro trên bàn phím bên dưới!';
+                    needKeyboardVoiceFallback = true;
+                } else if (event.error === 'network' || event.error === 'service-not-allowed' || event.error === 'language-not-supported') {
+                    speechLangIndex = (speechLangIndex + 1) % SPEECH_LANG_CANDIDATES.length;
+                    recognition.lang = SPEECH_LANG_CANDIDATES[speechLangIndex];
+                    msg = `Dịch vụ giọng nói báo lỗi (${event.error}). Đã đổi sang mã ${recognition.lang}, hoặc dùng Micro bàn phím bên dưới!`;
+                    needKeyboardVoiceFallback = true;
+                } else if (event.error === 'audio-capture') {
+                    msg = 'Micro đang bận bởi ứng dụng khác. Hãy thử lại hoặc dùng Micro bàn phím bên dưới!';
+                    needKeyboardVoiceFallback = true;
+                } else if (event.error !== 'aborted') {
+                    msg = `Lỗi thu âm (${event.error}). Hãy dùng Micro trên bàn phím bên dưới để đọc!`;
+                    needKeyboardVoiceFallback = true;
+                }
+
+                if (needKeyboardVoiceFallback) {
+                    openKeyboardVoiceFallback(recordingTarget);
+                }
+                if (msg) {
+                    recordingTarget === 'example' ? showExSpeechFeedback(msg, 'warning') : showSpeechFeedback(msg, 'warning');
                 }
             };
 
             recognition.onresult = (event) => {
-                const res = event.results[event.results.length - 1];
-                const transcripts = Array.from(res).map(r => r.transcript);
+                receivedAnySpeechResult = true;
+                const results = [];
+                let hasFinal = false;
 
-                if (!res.isFinal) {
-                    lastInterimTranscripts = transcripts;
-                    const card = currentCard();
-                    const targetText = recordingTarget === 'example' ? (card?.ex_hanzi || '') : (card?.hanzi || '');
-                    const cleanTarget = cleanChinesePunctuation(targetText);
-                    if (cleanTarget.length === 1 && transcripts.some(t => cleanChinesePunctuation(t).includes(cleanTarget))) {
-                        lastInterimTranscripts = [];
-                        try { recognition.stop(); } catch (e) {}
-                        evaluateSpokenChinese(transcripts);
+                for (let i = event.resultIndex; i < event.results.length; i++) {
+                    const res = event.results[i];
+                    const alts = Array.from(res).map(r => r.transcript);
+                    if (res.isFinal) {
+                        hasFinal = true;
+                        results.push(...alts);
+                    } else {
+                        lastInterimTranscripts = alts;
                     }
-                    return;
                 }
 
-                lastInterimTranscripts = [];
-                evaluateSpokenChinese(transcripts);
+                if (hasFinal && results.length > 0) {
+                    lastInterimTranscripts = [];
+                    evaluateSpokenChinese(results);
+                }
             };
         }
 
+        function openKeyboardVoiceFallback(target) {
+            if (target === 'example') {
+                const box = document.getElementById('ex-voice-keyboard-fallback');
+                const input = document.getElementById('ex-voice-keyboard-input');
+                if (box && input) {
+                    box.classList.remove('hidden');
+                    input.value = '';
+                    setTimeout(() => input.focus(), 80);
+                }
+            } else {
+                const box = document.getElementById('voice-keyboard-fallback');
+                const input = document.getElementById('voice-keyboard-input');
+                if (box && input) {
+                    box.classList.remove('hidden');
+                    input.value = '';
+                    setTimeout(() => input.focus(), 80);
+                }
+            }
+        }
+
+        function submitKeyboardVoice(target) {
+            recordingTarget = target;
+            const input = document.getElementById(target === 'example' ? 'ex-voice-keyboard-input' : 'voice-keyboard-input');
+            if (!input) return;
+            const spokenText = sanitizeText(input.value);
+            if (!spokenText) return;
+            evaluateSpokenChinese([spokenText]);
+        }
+
         function toggleSpeechRecognition(target = 'main') {
+            recordingTarget = target;
             if (!recognition) {
-                showToast('Trình duyệt này chưa hỗ trợ nhận diện giọng nói. Hãy dùng Chrome hoặc Safari!', 'error');
+                const msg = 'Trình duyệt này chưa hỗ trợ Micro web. Hãy bấm biểu tượng Micro trên bàn phím để đọc vào ô bên dưới!';
+                target === 'example' ? showExSpeechFeedback(msg, 'warning') : showSpeechFeedback(msg, 'warning');
+                openKeyboardVoiceFallback(target);
                 return;
             }
             if ('speechSynthesis' in window) window.speechSynthesis.cancel();
 
             if (isRecording) {
-                recognition.stop();
+                try { recognition.stop(); } catch (_) {}
+                isRecording = false;
+                return;
+            }
+
+            target === 'example' ? hideExSpeechFeedback() : hideSpeechFeedback();
+
+            // Phản hồi trạng thái tức thì ngay khi chạm nút và gọi recognition.start() đồng bộ trong sự kiện click
+            if (target === 'example') {
+                const btn = document.getElementById('ex-mic-btn');
+                const lbl = document.getElementById('ex-mic-label');
+                if (btn) btn.classList.add('recording-pulse', 'bg-red-600');
+                if (lbl) lbl.textContent = 'Đang kết nối mic...';
             } else {
-                recordingTarget = target;
-                target === 'example' ? hideExSpeechFeedback() : hideSpeechFeedback();
-                try {
-                    recognition.start();
-                } catch (e) {
-                    try { recognition.stop(); } catch (_) {}
-                }
+                const btn = document.getElementById('mic-btn');
+                const lbl = document.getElementById('mic-label');
+                if (btn) btn.classList.add('recording-pulse', 'bg-red-600');
+                if (lbl) lbl.textContent = 'Đang kết nối mic...';
+            }
+
+            try {
+                recognition.start();
+            } catch (err) {
+                isRecording = false;
+                const msg = 'Không khởi động được Micro (' + (err.message || 'lỗi trình duyệt') + '). Hãy dùng Micro trên bàn phím bên dưới!';
+                target === 'example' ? showExSpeechFeedback(msg, 'warning') : showSpeechFeedback(msg, 'warning');
+                openKeyboardVoiceFallback(target);
             }
         }
 
