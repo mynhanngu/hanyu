@@ -25,6 +25,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous">
     <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js" crossorigin="anonymous"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/hanzi-writer@3.5/dist/hanzi-writer.min.js" crossorigin="anonymous"></script>
     <style>
         .perspective-1000 { perspective: 1000px; }
         .transform-style-3d {
@@ -63,8 +64,6 @@
 </head>
 <body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-200 selection:bg-rose-500 selection:text-white">
 
-    <div id="toast-container" class="fixed top-3 left-1/2 -translate-x-1/2 sm:left-auto sm:translate-x-0 sm:right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-3 sm:px-0"></div>
-
     <header class="bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 sticky top-0 z-30">
         <div class="max-w-5xl mx-auto px-3 sm:px-4 h-14 sm:h-16 flex items-center justify-between gap-1.5">
             <div class="flex items-center gap-2 min-w-0">
@@ -80,10 +79,8 @@
             </div>
 
             <div class="flex items-center gap-1 sm:gap-2 shrink-0">
-                <button onclick="openModal('supabase-modal')" id="db-status-btn" class="px-2 py-1.5 sm:px-2.5 sm:py-2 rounded-xl text-xs font-semibold flex items-center gap-1 border transition-all bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800" title="Cấu hình cơ sở dữ liệu Supabase">
-                    <span id="db-status-dot" class="w-2 h-2 rounded-full bg-amber-500"></span>
-                    <span id="db-status-text" class="hidden md:inline">Chưa nối Supabase</span>
-                    <span class="md:hidden text-[11px]">DB</span>
+                <button onclick="openModal('supabase-modal')" id="db-status-btn" class="p-1.5 flex items-center justify-center transition-transform active:scale-90" title="Chưa kết nối Supabase (Bấm để cấu hình)">
+                    <span id="db-status-dot" class="w-2 h-2 rounded-full bg-rose-500 block"></span>
                 </button>
 
                 <button onclick="openModal('excel-modal')" class="px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:hover:bg-emerald-900/70 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/80 transition-colors flex items-center gap-1" title="Nhập/Xuất Excel & Tải file mẫu">
@@ -93,11 +90,11 @@
 
                 <button onclick="openAddCardModal()" class="px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold bg-rose-600 hover:bg-rose-700 text-white shadow-sm transition-colors flex items-center gap-1" title="Thêm từ vựng hoặc câu mới">
                     <i class="fa-solid fa-plus"></i>
-                    <span class="text-[11px] sm:text-sm">Thêm</span>
+                    <span class="hidden sm:inline">Thêm thẻ</span>
                 </button>
 
-                <button onclick="toggleDarkMode()" class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" title="Đổi giao diện Sáng/Tối">
-                    <i id="theme-icon" class="fa-solid fa-moon text-xs sm:text-sm"></i>
+                <button onclick="toggleDarkMode()" class="w-9 h-9 rounded-xl flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" title="Đổi giao diện Sáng/Tối">
+                    <i id="theme-icon" class="fa-solid fa-moon"></i>
                 </button>
             </div>
         </div>
@@ -105,29 +102,46 @@
 
     <main class="flex-1 max-w-5xl w-full mx-auto px-3 sm:px-4 py-3 sm:py-5 flex flex-col gap-3 sm:gap-5">
 
-        <div id="setup-banner" class="hidden bg-gradient-to-r from-amber-50 to-orange-50 dark:from-amber-950/40 dark:to-orange-950/40 border border-amber-200 dark:border-amber-800/70 rounded-2xl p-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5">
-            <div class="flex items-start gap-2.5">
-                <div class="w-8 h-8 rounded-xl bg-amber-100 dark:bg-amber-900/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 mt-0.5">
-                    <i class="fa-solid fa-database text-xs"></i>
-                </div>
-                <div>
-                    <h3 class="font-bold text-xs sm:text-sm text-slate-800 dark:text-slate-100">Kết nối Supabase để lưu dữ liệu gốc tự động</h3>
-                    <p class="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 mt-0.5">Dán <b>Project URL</b> và <b>Anon Key</b> của bạn để mở web lên là tải thẳng dữ liệu từ Supabase.</p>
-                </div>
-            </div>
-            <button onclick="openModal('supabase-modal')" class="w-full sm:w-auto px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shrink-0 shadow-sm transition-colors">
-                Kết nối ngay
-            </button>
-        </div>
+        <!-- Danh sách Chủ đề (Menu thu gọn / mở ra) -->
+        <section class="relative z-20">
+            <div class="flex items-center gap-1.5 sm:gap-2">
+                <button type="button" id="topic-menu-toggle" onclick="toggleTopicMenu()" class="flex-1 min-w-0 px-3.5 py-2.5 rounded-2xl bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800/90 border border-slate-200 dark:border-slate-800 shadow-sm transition-all flex items-center justify-between gap-2 text-left">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span id="menu-selected-icon" class="text-base sm:text-lg shrink-0">📚</span>
+                        <div class="min-w-0">
+                            <span class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 leading-none mb-0.5">Chủ đề đang học</span>
+                            <span id="menu-selected-title" class="block text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100 truncate">Đang tải chủ đề...</span>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <span id="menu-selected-count" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400">0</span>
+                        <i id="topic-menu-chevron" class="fa-solid fa-chevron-down text-xs text-slate-400 transition-transform duration-200"></i>
+                    </div>
+                </button>
 
-        <!-- Danh sách Chủ đề -->
-        <section class="flex items-center gap-1.5 sm:gap-2">
-            <div id="topic-list" class="flex-1 flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar py-0.5"></div>
-            <button onclick="openModal('topic-modal')" class="px-2.5 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 shrink-0 shadow-sm transition-colors flex items-center gap-1.5">
-                <i class="fa-solid fa-folder-plus text-rose-500"></i>
-                <span class="hidden sm:inline">Chủ đề mới</span>
-                <span class="sm:hidden">Mới</span>
-            </button>
+                <button type="button" onclick="openModal('topic-modal')" class="px-3 sm:px-3.5 py-2.5 rounded-2xl text-xs sm:text-sm font-semibold bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-800 shrink-0 shadow-sm transition-colors flex items-center gap-1.5">
+                    <i class="fa-solid fa-folder-plus text-rose-500"></i>
+                    <span class="hidden sm:inline">Chủ đề mới</span>
+                    <span class="sm:hidden">Mới</span>
+                </button>
+            </div>
+
+            <div id="topic-dropdown-panel" class="hidden absolute left-0 right-0 mt-2 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xl shadow-slate-900/10 dark:shadow-black/40 p-2.5 z-30">
+                <div class="px-1.5 py-1 flex items-center justify-between mb-1.5">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Chọn chủ đề (<span id="total-topics-count">0</span>)</span>
+                    <button type="button" onclick="toggleTopicMenu(false)" class="text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 px-1.5 py-0.5">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+                <div class="relative mb-2">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400"></i>
+                    <input type="text" id="topic-search-input" oninput="renderTopics()" placeholder="Tìm nhanh tên chủ đề..." class="w-full pl-8 pr-7 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs focus:outline-none focus:border-rose-500">
+                    <button type="button" id="clear-topic-search-btn" onclick="clearTopicSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-slate-600">
+                        <i class="fa-solid fa-circle-xmark"></i>
+                    </button>
+                </div>
+                <div id="topic-list" class="max-h-64 overflow-y-auto flex flex-col gap-1 pr-0.5"></div>
+            </div>
         </section>
 
         <!-- Thanh thông tin chủ đề & Chế độ học -->
@@ -139,7 +153,7 @@
                         <div class="min-w-0">
                             <div class="flex items-center gap-1.5">
                                 <h2 id="current-topic-title" class="font-bold text-sm sm:text-lg truncate">Đang tải chủ đề...</h2>
-                                <button onclick="confirmDeleteTopic()" id="delete-topic-btn" class="text-slate-400 hover:text-rose-600 text-xs p-1 transition-colors shrink-0" title="Xóa chủ đề này">
+                                <button type="button" onclick="confirmDeleteTopic()" id="delete-topic-btn" class="text-slate-400 hover:text-rose-600 text-xs p-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-colors shrink-0" title="Xóa chủ đề này">
                                     <i class="fa-solid fa-trash-can"></i>
                                 </button>
                             </div>
@@ -181,7 +195,7 @@
             </div>
         </section>
 
-        <!-- Khu vực Thẻ Học -->
+        <!-- Khu vực Thẻ Học 3 Mặt -->
         <section class="flex-1 flex flex-col items-center justify-center">
             <div id="empty-state" class="hidden w-full max-w-xl bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 text-center border border-slate-200 dark:border-slate-800 shadow-sm">
                 <div class="w-14 h-14 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center text-xl mx-auto mb-3">
@@ -202,7 +216,7 @@
             <div id="card-wrapper" class="w-full max-w-xl perspective-1000">
                 <div id="flashcard-inner" class="relative w-full h-[435px] sm:h-[425px] transform-style-3d cursor-pointer" onclick="handleCardClick(event)">
                     
-                    <!-- MẶT TRƯỚC THẺ -->
+                    <!-- MẶT 1: MẶT TRƯỚC THẺ -->
                     <div id="card-front" class="backface-hidden absolute inset-0 bg-white dark:bg-slate-900 rounded-3xl border-2 border-slate-200/90 dark:border-slate-800 shadow-xl shadow-slate-200/40 dark:shadow-none p-4 sm:p-8 flex flex-col justify-between transition-colors">
                         <div class="flex items-center justify-between gap-2">
                             <span id="front-type-badge" class="px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-semibold bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400 border border-rose-200/60 dark:border-rose-800/60">
@@ -210,7 +224,7 @@
                             </span>
                             <div class="flex items-center gap-1.5">
                                 <span id="card-counter" class="text-xs font-semibold text-slate-400">1 / 1</span>
-                                <button onclick="deleteCurrentCard(event)" class="w-8 h-8 rounded-full hover:bg-rose-50 dark:hover:bg-rose-950/50 text-slate-400 hover:text-rose-600 flex items-center justify-center transition-colors" title="Xóa thẻ này">
+                                <button type="button" onclick="deleteCurrentCard(event)" class="w-8 h-8 rounded-full hover:bg-rose-50 dark:hover:bg-rose-950/50 text-slate-400 hover:text-rose-600 flex items-center justify-center transition-colors" title="Xóa thẻ này">
                                     <i class="fa-solid fa-trash text-xs"></i>
                                 </button>
                             </div>
@@ -225,7 +239,7 @@
                                     <span id="mic-label">Đọc tiếng Trung</span>
                                 </button>
 
-                                <button id="reveal-btn" onclick="flipCard(true)" class="px-3.5 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs sm:text-sm transition-colors flex items-center justify-center gap-1.5">
+                                <button id="reveal-btn" onclick="flipToStage('back')" class="px-3.5 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs sm:text-sm transition-colors flex items-center justify-center gap-1.5">
                                     <i class="fa-regular fa-eye"></i>
                                     <span>Xem đáp án</span>
                                 </button>
@@ -235,43 +249,48 @@
                         </div>
                     </div>
 
-                    <!-- MẶT SAU THẺ -->
+                    <!-- MẶT 2: ĐÁP ÁN & VÍ DỤ MINH HỌA -->
                     <div id="card-back" class="backface-hidden rotate-y-180 absolute inset-0 bg-gradient-to-br from-white to-slate-50 dark:from-slate-900 dark:to-slate-900/95 rounded-3xl border-2 border-emerald-200/80 dark:border-emerald-900/60 shadow-xl p-4 sm:p-7 flex flex-col justify-between overflow-y-auto">
                         <div class="flex items-center justify-between gap-2 shrink-0">
                             <span class="px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400">
-                                Đáp án & Ví dụ
+                                Mặt 2 · Đáp án & Ví dụ
                             </span>
-                            <button onclick="flipCard(false); event.stopPropagation();" class="text-xs font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
-                                <i class="fa-solid fa-rotate-left"></i> Mặt trước
-                            </button>
+                            <div class="flex items-center gap-1.5">
+                                <button id="go-writing-face-btn" type="button" onclick="flipToStage('writing'); event.stopPropagation();" class="hidden text-xs font-semibold text-indigo-600 dark:text-indigo-400 flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100">
+                                    <i class="fa-solid fa-pen-nib"></i> Mặt 3: Luyện viết
+                                </button>
+                                <button type="button" onclick="flipToStage('front'); event.stopPropagation();" class="text-xs font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+                                    <i class="fa-solid fa-rotate-left"></i> Mặt 1
+                                </button>
+                            </div>
                         </div>
 
                         <div class="my-auto text-center py-2 flex flex-col items-center">
-                            <div id="back-hanzi" class="font-chinese text-2xl sm:text-4xl font-bold text-slate-900 dark:text-white tracking-wide mb-0.5">
+                            <div id="back-hanzi" class="font-chinese text-3xl sm:text-5xl font-bold text-slate-900 dark:text-white tracking-wide mb-1">
                                 你好
                             </div>
-                            <div id="back-pinyin" class="text-xs sm:text-base font-medium text-rose-600 dark:text-rose-400 mb-1">
+                            <div id="back-pinyin" class="text-sm sm:text-lg font-medium text-rose-600 dark:text-rose-400 mb-1.5">
                                 nǐ hǎo
                             </div>
-                            <div id="back-meaning" class="text-sm sm:text-lg font-bold text-slate-700 dark:text-slate-200 mb-2.5">
+                            <div id="back-meaning" class="text-base sm:text-xl font-bold text-slate-700 dark:text-slate-200 mb-3">
                                 Xin chào
                             </div>
 
-                            <div class="flex items-center gap-2 mb-3" onclick="event.stopPropagation()">
-                                <button onclick="speakChinese(currentCard().hanzi, 0.95)" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/60 dark:hover:bg-rose-900/70 text-rose-600 dark:text-rose-300 text-xs font-semibold flex items-center gap-1.5 transition-colors">
+                            <div class="flex items-center gap-2 mb-3.5" onclick="event.stopPropagation()">
+                                <button type="button" onclick="speakChinese(currentCard().hanzi, 0.95)" class="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/60 dark:hover:bg-rose-900/70 text-rose-600 dark:text-rose-300 text-xs font-semibold flex items-center gap-1.5 transition-colors">
                                     <i class="fa-solid fa-volume-high"></i> Đọc chuẩn
                                 </button>
-                                <button onclick="speakChinese(currentCard().hanzi, 0.6)" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold flex items-center gap-1.5 transition-colors">
+                                <button type="button" onclick="speakChinese(currentCard().hanzi, 0.6)" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold flex items-center gap-1.5 transition-colors">
                                     <i class="fa-solid fa-turtle"></i> Đọc chậm
                                 </button>
                             </div>
 
-                            <div id="back-example-box" class="w-full bg-slate-100/90 dark:bg-slate-800/80 rounded-2xl p-3 text-left border-2 border-amber-300/80 dark:border-amber-700/60 transition-colors" onclick="event.stopPropagation()">
+                            <div id="back-example-box" class="w-full bg-slate-100/90 dark:bg-slate-800/80 rounded-2xl p-3.5 text-left border-2 border-amber-300/80 dark:border-amber-700/60 transition-colors" onclick="event.stopPropagation()">
                                 <div class="flex items-center justify-between gap-2 mb-1">
                                     <span class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400 flex items-center gap-1">
                                         <i class="fa-solid fa-fire"></i> Ví dụ ứng dụng
                                     </span>
-                                    <button onclick="speakChinese(currentCard().ex_hanzi, 0.9)" class="text-rose-600 dark:text-rose-400 hover:underline text-xs font-semibold flex items-center gap-1 shrink-0">
+                                    <button type="button" onclick="speakChinese(currentCard().ex_hanzi, 0.9)" class="text-rose-600 dark:text-rose-400 hover:underline text-xs font-semibold flex items-center gap-1 shrink-0">
                                         <i class="fa-solid fa-volume-low"></i> Nghe câu
                                     </button>
                                 </div>
@@ -279,17 +298,63 @@
                                 <p id="back-ex-pinyin" class="text-[11px] sm:text-xs text-rose-600 dark:text-rose-400 mt-0.5"></p>
                                 <p id="back-ex-meaning" class="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 mt-0.5"></p>
 
-                                <div class="mt-2.5 pt-2 border-t border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-2">
-                                    <button id="ex-mic-btn" onclick="toggleSpeechRecognition('example')" class="relative px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 active:scale-95 text-white font-semibold text-xs shadow-sm transition-all flex items-center gap-1.5">
+                                <div class="mt-2.5 pt-2.5 border-t border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-2">
+                                    <button id="ex-mic-btn" type="button" onclick="toggleSpeechRecognition('example')" class="relative px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 active:scale-95 text-white font-semibold text-xs shadow-sm transition-all flex items-center gap-1.5">
                                         <i class="fa-solid fa-microphone"></i>
                                         <span id="ex-mic-label">Đọc câu ví dụ</span>
                                     </button>
-                                    <button id="skip-ex-btn" onclick="unlockExampleChallenge()" class="text-[11px] font-semibold text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 underline">
+                                    <button id="skip-ex-btn" type="button" onclick="unlockExampleChallenge()" class="text-[11px] font-semibold text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 underline">
                                         Bỏ qua ví dụ
                                     </button>
                                 </div>
                                 <div id="ex-speech-feedback" class="hidden mt-2 rounded-lg px-2.5 py-1.5 text-[11px] font-medium"></div>
                             </div>
+                        </div>
+                    </div>
+
+                    <!-- MẶT 3: LUYỆN VIẾT CHỮ HÁN (Áp dụng cho Từ vựng trên Máy tính, Tablet & Điện thoại) -->
+                    <div id="card-writing" class="hidden absolute inset-0 bg-gradient-to-br from-indigo-50/95 via-white to-slate-50 dark:from-slate-900 dark:via-slate-900 dark:to-indigo-950/50 rounded-3xl border-2 border-indigo-300 dark:border-indigo-800 shadow-xl p-4 sm:p-6 flex flex-col justify-between z-10" onclick="event.stopPropagation()">
+                        <div class="flex items-center justify-between gap-2 shrink-0">
+                            <span class="px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-semibold bg-indigo-100 text-indigo-700 dark:bg-indigo-950/80 dark:text-indigo-300 flex items-center gap-1.5">
+                                <i class="fa-solid fa-pen-nib"></i> Mặt 3 · Luyện viết (<span id="writing-char-progress">1/1</span>)
+                            </span>
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" onclick="flipToStage('back')" class="text-xs font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 flex items-center gap-1 px-2.5 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+                                    <i class="fa-solid fa-rotate-left"></i> Mặt 2
+                                </button>
+                                <button type="button" id="skip-writing-btn" onclick="unlockWritingChallenge()" class="text-[11px] font-semibold text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 underline px-1.5 py-1">
+                                    Bỏ qua
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="my-auto flex flex-col items-center justify-center py-1">
+                            <div class="text-center mb-2">
+                                <span id="writing-word-pinyin" class="text-xs sm:text-sm font-semibold text-rose-600 dark:text-rose-400"></span>
+                                <span class="mx-1.5 text-slate-300">•</span>
+                                <span id="writing-word-meaning" class="text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200"></span>
+                            </div>
+
+                            <div id="writing-char-tabs" class="flex flex-wrap items-center justify-center gap-1.5 mb-2.5"></div>
+
+                            <div class="relative flex items-center justify-center">
+                                <div class="relative w-[185px] h-[185px] sm:w-[205px] sm:h-[205px] bg-white rounded-2xl border-2 border-indigo-200 dark:border-indigo-700 shadow-inner overflow-hidden select-none" style="touch-action: none;">
+                                    <!-- Lớp 1 (Dưới): Chạy animation hướng dẫn từng nét liên tục, không chặn thao tác -->
+                                    <div id="hanzi-writer-guide" class="absolute inset-0 pointer-events-none"></div>
+                                    <!-- Lớp 2 (Trên): Lớp vẽ tay luôn mở khóa để người dùng vẽ đè trực tiếp -->
+                                    <div id="hanzi-writer-target" class="absolute inset-0"></div>
+                                </div>
+                            </div>
+
+                            <p id="writing-status-text" class="mt-2 text-xs font-semibold text-indigo-700 dark:text-indigo-300 text-center px-2">
+                                Dùng ngón tay hoặc chuột viết theo đúng thứ tự nét
+                            </p>
+                        </div>
+
+                        <div class="flex items-center justify-center gap-2.5 pt-1 shrink-0">
+                            <button type="button" onclick="loadWritingChar(writingCharIndex)" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center gap-1.5 transition-colors">
+                                <i class="fa-solid fa-eraser"></i> Viết lại chữ này
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -493,6 +558,25 @@
         </div>
     </div>
 
+    <!-- Modal Xác Nhận Xóa (Thay thế confirm() của trình duyệt để hoạt động 100%) -->
+    <div id="confirm-delete-modal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+        <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-sm w-full p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-2xl text-center">
+            <div class="w-12 h-12 rounded-2xl bg-rose-50 dark:bg-rose-950/60 text-rose-600 flex items-center justify-center text-xl mx-auto mb-3">
+                <i class="fa-solid fa-trash-can"></i>
+            </div>
+            <h3 id="confirm-delete-title" class="font-bold text-base sm:text-lg mb-1.5">Xác nhận xóa?</h3>
+            <p id="confirm-delete-message" class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mb-5 leading-relaxed"></p>
+            <div class="grid grid-cols-2 gap-2.5">
+                <button type="button" onclick="closeModal('confirm-delete-modal')" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 transition-colors">
+                    Hủy
+                </button>
+                <button type="button" id="confirm-delete-action-btn" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-rose-600 hover:bg-rose-700 text-white shadow-sm transition-colors">
+                    Xóa ngay
+                </button>
+            </div>
+        </div>
+    </div>
+
     <script>
         const DEFAULT_SUPABASE_URL = "https://ealthnuuyryihadxevgz.supabase.co";
         const DEFAULT_SUPABASE_ANON_KEY = "sb_publishable_sUKt2sScZN_A7UrgpLvSsA_N8CULmQH";
@@ -502,14 +586,27 @@
         let cards = [];
         let currentTopicId = null;
         let currentIndex = 0;
+        let cardStage = 'front'; // 'front' (Mặt 1), 'back' (Mặt 2), 'writing' (Mặt 3)
         let isFlipped = false;
         let studyMode = 'vi-to-zh';
         let typeFilter = 'all';
         let pendingExcelRows = [];
+        let exampleCompleted = false;
+        let writingRequired = false;
+        let writingCompleted = true;
+        let writingChars = [];
+        let writingCharIndex = 0;
+        let hanziWriterInstance = null;
+        let hanziGuideInstance = null;
+        let guideLoopTimer = null;
+        let currentGuideStroke = 0;
+        let activeWritingSessionId = 0;
+        let pinnedTopicIds = JSON.parse(localStorage.getItem('hanngu_pinned_topics') || '[]');
+        let topicProgressMap = JSON.parse(localStorage.getItem('hanngu_progress_by_topic') || '{}');
+
         let recognition = null;
         let isRecording = false;
         let recordingTarget = 'main';
-        let exampleCompleted = false;
         let lastInterimTranscripts = [];
 
         const FALLBACK_TOPICS = [
@@ -531,23 +628,30 @@
             return div.textContent;
         }
 
-        function showToast(message, type = 'info') {
-            const container = document.getElementById('toast-container');
-            const toast = document.createElement('div');
-            const colors = {
-                success: 'bg-emerald-600 text-white',
-                error: 'bg-rose-600 text-white',
-                warning: 'bg-amber-600 text-white',
-                info: 'bg-slate-800 text-white dark:bg-slate-100 dark:text-slate-900'
+        function showToast() {
+            // Đã gỡ bỏ thông báo nổi ở góc màn hình theo yêu cầu
+        }
+
+        function openConfirmDelete(title, message, onConfirm) {
+            const titleEl = document.getElementById('confirm-delete-title');
+            const msgEl = document.getElementById('confirm-delete-message');
+            const actionBtn = document.getElementById('confirm-delete-action-btn');
+            if (!titleEl || !msgEl || !actionBtn) return;
+
+            titleEl.textContent = title;
+            msgEl.textContent = message;
+            actionBtn.onclick = async () => {
+                actionBtn.disabled = true;
+                actionBtn.textContent = 'Đang xóa...';
+                try {
+                    await onConfirm();
+                } finally {
+                    actionBtn.disabled = false;
+                    actionBtn.textContent = 'Xóa ngay';
+                    closeModal('confirm-delete-modal');
+                }
             };
-            toast.className = `pointer-events-auto px-3.5 py-2.5 rounded-2xl shadow-lg text-xs sm:text-sm font-semibold flex items-center gap-2 transition-all duration-300 ${colors[type] || colors.info}`;
-            toast.textContent = message;
-            container.appendChild(toast);
-            setTimeout(() => {
-                toast.style.opacity = '0';
-                toast.style.transform = 'translateY(-8px)';
-                setTimeout(() => toast.remove(), 300);
-            }, 3000);
+            openModal('confirm-delete-modal');
         }
 
         function initSupabaseFromStorage() {
@@ -556,8 +660,10 @@
             if (url && key && url.startsWith('https://')) {
                 try {
                     supabaseClient = window.supabase.createClient(url, key);
-                    document.getElementById('sb-url-input').value = url;
-                    document.getElementById('sb-key-input').value = key;
+                    const urlInput = document.getElementById('sb-url-input');
+                    const keyInput = document.getElementById('sb-key-input');
+                    if (urlInput) urlInput.value = url;
+                    if (keyInput) keyInput.value = key;
                     updateDbStatusUI(true);
                     return true;
                 } catch (e) {
@@ -571,19 +677,14 @@
         function updateDbStatusUI(connected) {
             const btn = document.getElementById('db-status-btn');
             const dot = document.getElementById('db-status-dot');
-            const text = document.getElementById('db-status-text');
-            const banner = document.getElementById('setup-banner');
+            if (!btn || !dot) return;
 
             if (connected) {
-                btn.className = 'px-2 py-1.5 sm:px-2.5 sm:py-2 rounded-xl text-xs font-semibold flex items-center gap-1 border transition-all bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800';
-                dot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
-                text.textContent = 'Supabase Online';
-                banner.classList.add('hidden');
+                dot.className = 'w-2 h-2 rounded-full bg-emerald-500 block';
+                btn.title = 'Đã kết nối Supabase';
             } else {
-                btn.className = 'px-2 py-1.5 sm:px-2.5 sm:py-2 rounded-xl text-xs font-semibold flex items-center gap-1 border transition-all bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800';
-                dot.className = 'w-2 h-2 rounded-full bg-amber-500';
-                text.textContent = 'Chưa nối Supabase';
-                banner.classList.remove('hidden');
+                dot.className = 'w-2 h-2 rounded-full bg-rose-500 block';
+                btn.title = 'Chưa kết nối Supabase (Bấm để cấu hình)';
             }
         }
 
@@ -614,6 +715,22 @@
             await loadAllData();
         }
 
+        function saveTopicProgress() {
+            if (!currentTopicId) return;
+            localStorage.setItem('hanngu_last_topic_id', String(currentTopicId));
+            topicProgressMap[currentTopicId] = currentIndex;
+            localStorage.setItem('hanngu_progress_by_topic', JSON.stringify(topicProgressMap));
+        }
+
+        function restoreTopicProgress(topicId) {
+            if (!topicId) {
+                currentIndex = 0;
+                return;
+            }
+            const savedIdx = topicProgressMap[topicId];
+            currentIndex = (typeof savedIdx === 'number' && savedIdx >= 0) ? savedIdx : 0;
+        }
+
         async function loadAllData() {
             if (supabaseClient) {
                 try {
@@ -627,9 +744,11 @@
 
                     topics = topicsRes.data || [];
                     cards = cardsRes.data || [];
+                    updateDbStatusUI(true);
                 } catch (err) {
                     console.error(err);
-                    showToast('Lỗi tải Supabase (kiểm tra lại URL/Key hoặc bảng SQL). Dùng tạm dữ liệu mẫu.', 'error');
+                    updateDbStatusUI(false);
+                    showToast('Lỗi tải Supabase, đang dùng dữ liệu tạm.', 'error');
                     loadLocalFallback();
                 }
             } else {
@@ -637,14 +756,19 @@
             }
 
             if (topics.length > 0) {
-                if (!currentTopicId || !topics.some(t => t.id === currentTopicId)) {
+                const lastSavedTopicId = localStorage.getItem('hanngu_last_topic_id');
+                if (currentTopicId && topics.some(t => String(t.id) === String(currentTopicId))) {
+                    // giữ nguyên currentTopicId
+                } else if (lastSavedTopicId && topics.some(t => String(t.id) === String(lastSavedTopicId))) {
+                    currentTopicId = topics.find(t => String(t.id) === String(lastSavedTopicId)).id;
+                } else {
                     currentTopicId = topics[0].id;
                 }
+                restoreTopicProgress(currentTopicId);
             } else {
                 currentTopicId = null;
+                currentIndex = 0;
             }
-            currentIndex = 0;
-            exampleCompleted = false;
             renderTopics();
             renderCard();
         }
@@ -666,7 +790,7 @@
         function getFilteredCards() {
             if (!currentTopicId) return [];
             return cards.filter(c => {
-                const matchTopic = c.topic_id === currentTopicId;
+                const matchTopic = String(c.topic_id) === String(currentTopicId);
                 const matchType = typeFilter === 'all' || c.card_type === typeFilter;
                 return matchTopic && matchType;
             });
@@ -679,48 +803,324 @@
             return list[currentIndex];
         }
 
+        function toggleTopicMenu(forceState) {
+            const panel = document.getElementById('topic-dropdown-panel');
+            const chevron = document.getElementById('topic-menu-chevron');
+            if (!panel) return;
+            const willOpen = typeof forceState === 'boolean' ? forceState : panel.classList.contains('hidden');
+            panel.classList.toggle('hidden', !willOpen);
+            if (chevron) {
+                chevron.style.transform = willOpen ? 'rotate(180deg)' : 'rotate(0deg)';
+            }
+            if (willOpen) {
+                const searchInput = document.getElementById('topic-search-input');
+                if (searchInput) {
+                    setTimeout(() => searchInput.focus(), 50);
+                }
+            }
+        }
+
+        function normalizeVietnamese(str) {
+            return (str || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').trim();
+        }
+
+        function isTopicPinned(topicId) {
+            return pinnedTopicIds.includes(String(topicId));
+        }
+
+        function togglePinTopic(topicId, event) {
+            if (event) event.stopPropagation();
+            const idStr = String(topicId);
+            if (pinnedTopicIds.includes(idStr)) {
+                pinnedTopicIds = pinnedTopicIds.filter(id => id !== idStr);
+                showToast('Đã bỏ ghim chủ đề', 'info');
+            } else {
+                pinnedTopicIds.unshift(idStr);
+                showToast('Đã ghim chủ đề lên đầu!', 'success');
+            }
+            localStorage.setItem('hanngu_pinned_topics', JSON.stringify(pinnedTopicIds));
+            renderTopics();
+        }
+
+        function clearTopicSearch() {
+            const input = document.getElementById('topic-search-input');
+            if (input) {
+                input.value = '';
+                input.focus();
+            }
+            renderTopics();
+        }
+
         function renderTopics() {
             const container = document.getElementById('topic-list');
+            if (!container) return;
             container.innerHTML = '';
 
-            topics.forEach(topic => {
-                const isActive = topic.id === currentTopicId;
-                const count = cards.filter(c => c.topic_id === topic.id).length;
-                const btn = document.createElement('button');
-                btn.className = `px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold shrink-0 transition-all flex items-center gap-1.5 border ${
-                    isActive
-                        ? 'bg-rose-600 text-white border-rose-600 shadow-sm shadow-rose-500/20'
-                        : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-rose-300'
-                }`;
-                btn.onclick = () => {
-                    currentTopicId = topic.id;
-                    currentIndex = 0;
-                    isFlipped = false;
-                    exampleCompleted = false;
-                    renderTopics();
-                    renderCard();
-                };
+            const totalTopicsEl = document.getElementById('total-topics-count');
+            if (totalTopicsEl) totalTopicsEl.textContent = topics.length;
 
-                const iconSpan = document.createElement('span');
-                iconSpan.textContent = topic.icon || '📚';
-                const titleSpan = document.createElement('span');
-                titleSpan.textContent = topic.title;
-                const countSpan = document.createElement('span');
-                countSpan.className = `text-[10px] sm:text-[11px] px-1.5 py-0.5 rounded-full ${isActive ? 'bg-rose-500 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}`;
-                countSpan.textContent = count;
+            const searchInput = document.getElementById('topic-search-input');
+            const clearBtn = document.getElementById('clear-topic-search-btn');
+            const rawQuery = searchInput ? searchInput.value : '';
+            const query = normalizeVietnamese(rawQuery);
+            if (clearBtn) {
+                clearBtn.classList.toggle('hidden', rawQuery.trim().length === 0);
+            }
 
-                btn.append(iconSpan, titleSpan, countSpan);
-                container.appendChild(btn);
-            });
+            const sortedTopics = [...topics]
+                .filter(t => !query || normalizeVietnamese(t.title).includes(query))
+                .sort((a, b) => {
+                    const aPinned = isTopicPinned(a.id);
+                    const bPinned = isTopicPinned(b.id);
+                    if (aPinned && !bPinned) return -1;
+                    if (!aPinned && bPinned) return 1;
+                    return 0;
+                });
 
-            const activeTopic = topics.find(t => t.id === currentTopicId);
+            if (sortedTopics.length === 0) {
+                const emptyMsg = document.createElement('div');
+                emptyMsg.className = 'py-5 text-center text-xs text-slate-400';
+                emptyMsg.textContent = query ? `Không tìm thấy chủ đề "${rawQuery}"` : 'Chưa có chủ đề nào';
+                container.appendChild(emptyMsg);
+            } else {
+                sortedTopics.forEach(topic => {
+                    const isActive = String(topic.id) === String(currentTopicId);
+                    const pinned = isTopicPinned(topic.id);
+                    const count = cards.filter(c => String(c.topic_id) === String(topic.id)).length;
+
+                    const row = document.createElement('div');
+                    row.className = `w-full px-2.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center justify-between gap-2 cursor-pointer ${
+                        isActive
+                            ? 'bg-rose-600 text-white shadow-sm'
+                            : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                    }`;
+                    row.onclick = () => {
+                        currentTopicId = topic.id;
+                        restoreTopicProgress(topic.id);
+                        saveTopicProgress();
+                        isFlipped = false;
+                        renderTopics();
+                        renderCard();
+                        toggleTopicMenu(false);
+                    };
+
+                    const leftPart = document.createElement('div');
+                    leftPart.className = 'flex items-center gap-2 min-w-0 flex-1';
+
+                    const iconSpan = document.createElement('span');
+                    iconSpan.className = 'text-base shrink-0';
+                    iconSpan.textContent = topic.icon || '📚';
+
+                    const titleSpan = document.createElement('span');
+                    titleSpan.className = 'truncate';
+                    titleSpan.textContent = topic.title;
+
+                    leftPart.append(iconSpan, titleSpan);
+
+                    const rightPart = document.createElement('div');
+                    rightPart.className = 'flex items-center gap-1.5 shrink-0';
+
+                    const pinBtn = document.createElement('button');
+                    pinBtn.type = 'button';
+                    pinBtn.title = pinned ? 'Bỏ ghim chủ đề' : 'Ghim chủ đề lên đầu';
+                    pinBtn.className = `w-7 h-7 rounded-lg flex items-center justify-center transition-colors ${
+                        isActive
+                            ? (pinned ? 'text-amber-300 bg-rose-700/80' : 'text-rose-200 hover:text-white hover:bg-rose-700/60')
+                            : (pinned ? 'text-amber-500 bg-amber-50 dark:bg-amber-950/50' : 'text-slate-300 dark:text-slate-600 hover:text-amber-500')
+                    }`;
+                    pinBtn.innerHTML = `<i class="${pinned ? 'fa-solid' : 'fa-regular'} fa-star text-xs"></i>`;
+                    pinBtn.onclick = (e) => togglePinTopic(topic.id, e);
+
+                    const countSpan = document.createElement('span');
+                    countSpan.className = `text-[11px] px-2 py-0.5 rounded-full font-bold ${
+                        isActive ? 'bg-rose-500 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
+                    }`;
+                    countSpan.textContent = count;
+
+                    rightPart.append(pinBtn, countSpan);
+                    row.append(leftPart, rightPart);
+                    container.appendChild(row);
+                });
+            }
+
+            const activeTopic = topics.find(t => String(t.id) === String(currentTopicId));
+            const activeTopicCount = activeTopic ? cards.filter(c => String(c.topic_id) === String(activeTopic.id)).length : 0;
+
             document.getElementById('current-topic-badge').textContent = activeTopic ? (activeTopic.icon || '📚') : '📚';
             document.getElementById('current-topic-title').textContent = activeTopic ? activeTopic.title : 'Chưa có chủ đề';
             document.getElementById('delete-topic-btn').style.display = activeTopic ? 'inline-block' : 'none';
+
+            const menuIcon = document.getElementById('menu-selected-icon');
+            const menuTitle = document.getElementById('menu-selected-title');
+            const menuCount = document.getElementById('menu-selected-count');
+            if (menuIcon) menuIcon.textContent = activeTopic ? (activeTopic.icon || '📚') : '📚';
+            if (menuTitle) menuTitle.textContent = activeTopic ? activeTopic.title : 'Chưa có chủ đề';
+            if (menuCount) menuCount.textContent = activeTopicCount;
+        }
+
+        function extractChineseChars(text) {
+            const matches = String(text || '').match(/[\u4e00-\u9fa5]/g);
+            return matches || [];
+        }
+
+        function getWritingCanvasSize() {
+            return window.innerWidth < 640 ? 185 : 205;
+        }
+
+        function renderWritingCharTabs() {
+            const tabsEl = document.getElementById('writing-char-tabs');
+            const progressEl = document.getElementById('writing-char-progress');
+            if (!tabsEl) return;
+            tabsEl.innerHTML = '';
+
+            if (progressEl) {
+                progressEl.textContent = `${Math.min(writingCharIndex + 1, writingChars.length)}/${writingChars.length}`;
+            }
+
+            writingChars.forEach((ch, idx) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                const isDone = idx < writingCharIndex || writingCompleted;
+                const isCurrent = idx === writingCharIndex && !writingCompleted;
+                btn.className = `w-8 h-8 rounded-xl font-chinese font-bold text-sm transition-all border ${
+                    isDone
+                        ? 'bg-emerald-600 text-white border-emerald-600'
+                        : isCurrent
+                            ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm scale-105'
+                            : 'bg-white dark:bg-slate-800 text-slate-500 border-slate-200 dark:border-slate-700'
+                }`;
+                btn.textContent = ch;
+                btn.onclick = () => loadWritingChar(idx);
+                tabsEl.appendChild(btn);
+            });
+        }
+
+        function setupWritingSection() {
+            const card = currentCard();
+            const goWritingBtn = document.getElementById('go-writing-face-btn');
+            const skipBtn = document.getElementById('skip-writing-btn');
+            if (!card) return;
+
+            if (!writingRequired || writingChars.length === 0) {
+                if (goWritingBtn) goWritingBtn.classList.add('hidden');
+                return;
+            }
+
+            if (goWritingBtn) goWritingBtn.classList.remove('hidden');
+            if (skipBtn) skipBtn.classList.remove('hidden');
+
+            const pinyinEl = document.getElementById('writing-word-pinyin');
+            const meaningEl = document.getElementById('writing-word-meaning');
+            if (pinyinEl) pinyinEl.textContent = card.pinyin || '';
+            if (meaningEl) meaningEl.textContent = card.meaning || '';
+
+            renderWritingCharTabs();
+        }
+
+        function loadWritingChar(idx) {
+            writingCharIndex = idx;
+            activeWritingSessionId++;
+            const sessionId = activeWritingSessionId;
+            if (guideLoopTimer) {
+                clearTimeout(guideLoopTimer);
+                guideLoopTimer = null;
+            }
+
+            renderWritingCharTabs();
+            const guideEl = document.getElementById('hanzi-writer-guide');
+            const targetEl = document.getElementById('hanzi-writer-target');
+            const statusEl = document.getElementById('writing-status-text');
+            if (!targetEl || !guideEl) return;
+            guideEl.innerHTML = '';
+            targetEl.innerHTML = '';
+
+            if (typeof window.HanziWriter === 'undefined') {
+                if (statusEl) statusEl.textContent = 'Không tải được bảng tập viết, bấm "Bỏ qua" để tiếp tục.';
+                return;
+            }
+
+            const charToWrite = writingChars[idx];
+            if (!charToWrite) return;
+
+            currentGuideStroke = 0;
+            if (statusEl) {
+                statusEl.textContent = `Vẽ đè theo nét hướng dẫn của chữ "${charToWrite}"`;
+            }
+
+            const size = getWritingCanvasSize();
+
+            // Lớp dưới: Hiển thị khung nét mờ + chạy lặp lại animation nét hiện tại
+            hanziGuideInstance = window.HanziWriter.create('hanzi-writer-guide', charToWrite, {
+                width: size,
+                height: size,
+                padding: 12,
+                showOutline: true,
+                showCharacter: false,
+                strokeColor: '#fda4af',
+                outlineColor: '#e2e8f0',
+                strokeAnimationSpeed: 1.15
+            });
+
+            const runStrokeGuideLoop = (strokeIdx) => {
+                if (sessionId !== activeWritingSessionId || strokeIdx !== currentGuideStroke || !hanziGuideInstance) return;
+                hanziGuideInstance.animateStroke(strokeIdx, {
+                    onComplete: function () {
+                        if (sessionId !== activeWritingSessionId || strokeIdx !== currentGuideStroke) return;
+                        guideLoopTimer = setTimeout(() => {
+                            runStrokeGuideLoop(strokeIdx);
+                        }, 450);
+                    }
+                });
+            };
+
+            // Lớp trên: Luôn mở khóa vẽ tay đồng thời, không bao giờ bị khóa bởi animation
+            hanziWriterInstance = window.HanziWriter.create('hanzi-writer-target', charToWrite, {
+                width: size,
+                height: size,
+                padding: 12,
+                showOutline: false,
+                showCharacter: false,
+                strokeColor: '#4f46e5',
+                highlightColor: '#e11d48',
+                drawingWidth: 24,
+                showHintAfterMisses: 1
+            });
+
+            runStrokeGuideLoop(0);
+
+            hanziWriterInstance.quiz({
+                onCorrectStroke: function (strokeData) {
+                    if (sessionId !== activeWritingSessionId) return;
+                    if (guideLoopTimer) {
+                        clearTimeout(guideLoopTimer);
+                        guideLoopTimer = null;
+                    }
+                    const nextStroke = strokeData.strokeNum + 1;
+                    currentGuideStroke = nextStroke;
+                    if (strokeData.strokesRemaining > 0) {
+                        runStrokeGuideLoop(nextStroke);
+                    }
+                },
+                onComplete: function () {
+                    if (sessionId !== activeWritingSessionId) return;
+                    if (guideLoopTimer) {
+                        clearTimeout(guideLoopTimer);
+                        guideLoopTimer = null;
+                    }
+                    playBeep(true);
+                    if (idx + 1 < writingChars.length) {
+                        if (statusEl) statusEl.textContent = `Chuẩn xác! Chuyển sang chữ "${writingChars[idx + 1]}"...`;
+                        setTimeout(() => loadWritingChar(idx + 1), 350);
+                    } else {
+                        if (statusEl) statusEl.textContent = '🎉 Hoàn thành luyện viết! Đã mở khóa thẻ tiếp theo.';
+                        unlockWritingChallenge();
+                    }
+                }
+            });
         }
 
         function renderCard() {
-            const topicCards = cards.filter(c => c.topic_id === currentTopicId);
+            const topicCards = cards.filter(c => String(c.topic_id) === String(currentTopicId));
             document.getElementById('total-count').textContent = topicCards.length;
 
             const filtered = getFilteredCards();
@@ -741,14 +1141,31 @@
 
             if (currentIndex >= filtered.length) currentIndex = 0;
             if (currentIndex < 0) currentIndex = filtered.length - 1;
+            saveTopicProgress();
 
             const card = filtered[currentIndex];
             const showPinyin = document.getElementById('show-pinyin-toggle').checked;
 
+            cardStage = 'front';
+            isFlipped = false;
             const inner = document.getElementById('flashcard-inner');
-            inner.classList.toggle('rotate-y-180', isFlipped);
+            const writingFace = document.getElementById('card-writing');
+            inner.classList.remove('rotate-y-180');
+            if (writingFace) writingFace.classList.add('hidden');
+
             hideSpeechFeedback();
             hideExSpeechFeedback();
+
+            const hasExample = Boolean(card.ex_hanzi && card.ex_hanzi.trim());
+            exampleCompleted = !hasExample;
+
+            const isVocabCard = (card.card_type || 'Từ vựng') === 'Từ vựng';
+            writingChars = isVocabCard ? extractChineseChars(card.hanzi) : [];
+            writingRequired = isVocabCard && writingChars.length > 0;
+            writingCompleted = !writingRequired;
+            writingCharIndex = 0;
+
+            updateNextButtonLockState();
 
             document.getElementById('front-type-badge').textContent = card.card_type || 'Từ vựng';
             document.getElementById('card-counter').textContent = `${currentIndex + 1} / ${filtered.length}`;
@@ -770,7 +1187,6 @@
                 const hanziEl = document.createElement('div');
                 hanziEl.className = 'font-chinese text-3xl sm:text-6xl font-bold text-slate-900 dark:text-white tracking-wide mb-2.5';
                 hanziEl.textContent = card.hanzi;
-
                 frontContent.appendChild(hanziEl);
 
                 if (showPinyin) {
@@ -781,6 +1197,7 @@
                 }
 
                 const listenBtn = document.createElement('button');
+                listenBtn.type = 'button';
                 listenBtn.className = 'mt-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300 flex items-center gap-1.5';
                 listenBtn.innerHTML = '<i class="fa-solid fa-volume-high text-rose-500"></i> Nghe phát âm';
                 listenBtn.onclick = (e) => {
@@ -795,48 +1212,71 @@
             document.getElementById('back-meaning').textContent = card.meaning;
 
             const exBox = document.getElementById('back-example-box');
-            if (card.ex_hanzi && card.ex_hanzi.trim() !== '') {
-                exBox.classList.remove('hidden');
+            const skipExBtn = document.getElementById('skip-ex-btn');
+            if (hasExample) {
+                exBox.classList.remove('hidden', 'border-emerald-400', 'dark:border-emerald-700');
+                exBox.classList.add('border-amber-300/80', 'dark:border-amber-700/60');
+                if (skipExBtn) skipExBtn.classList.remove('hidden');
                 document.getElementById('back-ex-hanzi').textContent = card.ex_hanzi;
                 document.getElementById('back-ex-pinyin').textContent = card.ex_pinyin || '';
                 document.getElementById('back-ex-meaning').textContent = card.ex_meaning || '';
-
-                if (exampleCompleted) {
-                    exBox.classList.remove('border-amber-300/80', 'dark:border-amber-700/60');
-                    exBox.classList.add('border-emerald-400', 'dark:border-emerald-600');
-                } else {
-                    exBox.classList.remove('border-emerald-400', 'dark:border-emerald-600');
-                    exBox.classList.add('border-amber-300/80', 'dark:border-amber-700/60');
-                }
             } else {
                 exBox.classList.add('hidden');
-                exampleCompleted = true;
             }
 
-            updateNextButtonLockState();
+            setupWritingSection();
         }
 
         function updateNextButtonLockState() {
-            const card = currentCard();
             const nextBtn = document.getElementById('next-card-btn');
             const lockIcon = document.getElementById('next-lock-icon');
             const lockHint = document.getElementById('next-lock-hint');
+            if (!nextBtn) return;
 
-            const hasExample = card && card.ex_hanzi && card.ex_hanzi.trim() !== '';
-            const isLocked = hasExample && !exampleCompleted;
-
-            nextBtn.disabled = isLocked;
-            lockIcon.classList.toggle('hidden', !isLocked);
-            lockHint.classList.toggle('hidden', !isLocked);
+            const isAllDone = exampleCompleted && writingCompleted;
+            if (isAllDone) {
+                nextBtn.disabled = false;
+                lockIcon.classList.add('hidden');
+                lockHint.classList.add('hidden');
+            } else {
+                nextBtn.disabled = true;
+                lockIcon.classList.remove('hidden');
+                lockHint.classList.remove('hidden');
+                if (!exampleCompleted && writingRequired) {
+                    lockHint.innerHTML = '<i class="fa-solid fa-circle-info mr-1"></i>Mặt 2: đọc câu ví dụ → tự động lật Mặt 3 luyện viết nét để mở khóa thẻ tiếp!';
+                } else if (!exampleCompleted) {
+                    lockHint.innerHTML = '<i class="fa-solid fa-circle-info mr-1"></i>Lật sang Mặt 2 và đọc đúng câu ví dụ để mở khóa thẻ tiếp theo!';
+                } else {
+                    lockHint.innerHTML = '<i class="fa-solid fa-pen-nib mr-1"></i>Hoàn thành luyện viết chữ Hán ở Mặt 3 để mở khóa thẻ tiếp theo!';
+                }
+            }
         }
 
         function unlockExampleChallenge() {
             exampleCompleted = true;
-            const exBox = document.getElementById('back-example-box');
-            exBox.classList.remove('border-amber-300/80', 'dark:border-amber-700/60');
-            exBox.classList.add('border-emerald-400', 'dark:border-emerald-600');
             updateNextButtonLockState();
-            showToast('Đã mở khóa nút Thẻ tiếp!', 'info');
+            const exBox = document.getElementById('back-example-box');
+            const skipExBtn = document.getElementById('skip-ex-btn');
+            if (exBox) {
+                exBox.classList.remove('border-amber-300/80', 'dark:border-amber-700/60');
+                exBox.classList.add('border-emerald-400', 'dark:border-emerald-700');
+            }
+            if (skipExBtn) skipExBtn.classList.add('hidden');
+
+            if (writingRequired && !writingCompleted) {
+                setupWritingSection();
+                showToast('Chuyển sang Mặt 3: Luyện viết nét từ vựng!', 'info');
+                setTimeout(() => flipToStage('writing'), 500);
+            }
+        }
+
+        function unlockWritingChallenge() {
+            writingCompleted = true;
+            renderWritingCharTabs();
+            updateNextButtonLockState();
+            const skipBtn = document.getElementById('skip-writing-btn');
+            if (skipBtn) skipBtn.classList.add('hidden');
+            showToast('Đã mở khóa nút Thẻ tiếp!', 'success');
         }
 
         function setStudyMode(mode) {
@@ -858,7 +1298,6 @@
             typeFilter = type;
             currentIndex = 0;
             isFlipped = false;
-            exampleCompleted = false;
             ['all', 'word', 'sentence'].forEach(key => {
                 const el = document.getElementById(`filter-${key}`);
                 el.className = 'px-2 py-1 rounded-lg text-[11px] sm:text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800';
@@ -870,30 +1309,63 @@
 
         function handleCardClick(e) {
             if (e.target.closest('button')) return;
-            flipCard(!isFlipped);
+            if (cardStage === 'front') {
+                flipToStage('back');
+            } else if (cardStage === 'back') {
+                flipToStage('front');
+            }
+        }
+
+        function flipToStage(stage) {
+            cardStage = stage;
+            const inner = document.getElementById('flashcard-inner');
+            const writingFace = document.getElementById('card-writing');
+
+            if (stage === 'front') {
+                isFlipped = false;
+                if (writingFace) writingFace.classList.add('hidden');
+                inner.classList.remove('rotate-y-180');
+            } else if (stage === 'back') {
+                isFlipped = true;
+                if (writingFace) writingFace.classList.add('hidden');
+                inner.classList.add('rotate-y-180');
+                if (currentCard()) {
+                    speakChinese(currentCard().hanzi, 0.95);
+                }
+                if (exampleCompleted && writingRequired && !writingCompleted) {
+                    setTimeout(() => flipToStage('writing'), 450);
+                }
+            } else if (stage === 'writing') {
+                isFlipped = true;
+                inner.classList.remove('rotate-y-180');
+                if (writingFace) writingFace.classList.remove('hidden');
+                setTimeout(() => loadWritingChar(writingCharIndex || 0), 60);
+            }
         }
 
         function flipCard(state) {
-            isFlipped = state;
-            const inner = document.getElementById('flashcard-inner');
-            inner.classList.toggle('rotate-y-180', isFlipped);
-            if (isFlipped && currentCard()) {
-                speakChinese(currentCard().hanzi, 0.95);
-            }
+            flipToStage(state ? 'back' : 'front');
         }
 
         function nextCard() {
-            const list = getFilteredCards();
-            if (list.length === 0) return;
-            const card = currentCard();
-            if (card && card.ex_hanzi && card.ex_hanzi.trim() !== '' && !exampleCompleted) {
-                showToast('Hãy lật thẻ và đọc đúng câu ví dụ ứng dụng trước khi sang thẻ tiếp!', 'warning');
-                if (!isFlipped) flipCard(true);
+            if (!exampleCompleted) {
+                showToast('Hãy lật thẻ và đọc đúng câu ví dụ trước khi qua thẻ tiếp theo!', 'warning');
                 return;
             }
+            if (!writingCompleted) {
+                showToast('Hãy hoàn thành luyện viết chữ Hán của từ vựng trước khi qua thẻ tiếp theo!', 'warning');
+                return;
+            }
+            const list = getFilteredCards();
+            if (list.length === 0) return;
             isFlipped = false;
-            exampleCompleted = false;
-            currentIndex = (currentIndex + 1) % list.length;
+            if (currentIndex + 1 >= list.length) {
+                currentIndex = 0;
+                showToast('🎉 Bạn đã hoàn thành hết chủ đề này! Bắt đầu vòng ôn tập mới.', 'success');
+            } else {
+                currentIndex = currentIndex + 1;
+            }
+            saveTopicProgress();
             renderCard();
         }
 
@@ -901,8 +1373,8 @@
             const list = getFilteredCards();
             if (list.length === 0) return;
             isFlipped = false;
-            exampleCompleted = false;
             currentIndex = (currentIndex - 1 + list.length) % list.length;
+            saveTopicProgress();
             renderCard();
         }
 
@@ -913,7 +1385,7 @@
             }
             currentIndex = 0;
             isFlipped = false;
-            exampleCompleted = false;
+            saveTopicProgress();
             renderCard();
             showToast('Đã trộn ngẫu nhiên thứ tự thẻ!', 'info');
         }
@@ -925,15 +1397,14 @@
             recognition = new SpeechRecognition();
             recognition.lang = 'zh-CN';
             recognition.interimResults = true;
-            recognition.continuous = false;
             recognition.maxAlternatives = 5;
 
             recognition.onstart = () => {
                 isRecording = true;
                 lastInterimTranscripts = [];
                 if (recordingTarget === 'example') {
-                    const exBtn = document.getElementById('ex-mic-btn');
-                    exBtn.classList.add('recording-pulse', 'bg-red-600');
+                    const btn = document.getElementById('ex-mic-btn');
+                    btn.classList.add('recording-pulse', 'bg-red-600');
                     document.getElementById('ex-mic-label').textContent = 'Đang nghe...';
                 } else {
                     const btn = document.getElementById('mic-btn');
@@ -943,19 +1414,19 @@
             };
 
             recognition.onend = () => {
-                const wasRecording = isRecording;
                 isRecording = false;
-                const btn = document.getElementById('mic-btn');
-                btn.classList.remove('recording-pulse', 'bg-red-600');
-                document.getElementById('mic-label').textContent = 'Đọc tiếng Trung';
-
+                const mainBtn = document.getElementById('mic-btn');
                 const exBtn = document.getElementById('ex-mic-btn');
+                if (mainBtn) {
+                    mainBtn.classList.remove('recording-pulse', 'bg-red-600');
+                    document.getElementById('mic-label').textContent = 'Đọc tiếng Trung';
+                }
                 if (exBtn) {
                     exBtn.classList.remove('recording-pulse', 'bg-red-600');
                     document.getElementById('ex-mic-label').textContent = 'Đọc câu ví dụ';
                 }
 
-                if (wasRecording && lastInterimTranscripts.length > 0) {
+                if (lastInterimTranscripts.length > 0) {
                     const captured = [...lastInterimTranscripts];
                     lastInterimTranscripts = [];
                     evaluateSpokenChinese(captured);
@@ -964,66 +1435,55 @@
 
             recognition.onerror = (event) => {
                 isRecording = false;
-                const showFn = recordingTarget === 'example' ? showExSpeechFeedback : showSpeechFeedback;
+                lastInterimTranscripts = [];
                 if (event.error === 'no-speech') {
-                    if (lastInterimTranscripts.length > 0) return;
-                    showFn('Chưa nghe rõ giọng của bạn, hãy bấm micro và nói to, dứt khoát hơn nhé!', 'warning');
-                } else if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
-                    showFn('Trình duyệt điện thoại đang chặn Micro (cần mở web qua link https:// và cấp quyền Micro trong Cài đặt).', 'error');
-                } else if (event.error === 'network') {
-                    showFn('Lỗi mạng khi nhận diện giọng nói. Hãy kiểm tra Wi-Fi/4G!', 'error');
+                    const msg = 'Chưa nghe rõ tiếng, hãy nói to và rõ ngay sau khi bấm nút!';
+                    recordingTarget === 'example' ? showExSpeechFeedback(msg, 'warning') : showSpeechFeedback(msg, 'warning');
+                } else if (event.error === 'not-allowed') {
+                    const msg = 'Trình duyệt chặn Micro. Hãy mở trang qua HTTPS và cấp quyền Micro!';
+                    recordingTarget === 'example' ? showExSpeechFeedback(msg, 'error') : showSpeechFeedback(msg, 'error');
                 }
             };
 
             recognition.onresult = (event) => {
-                const lastIdx = event.results.length - 1;
-                const resultObj = event.results[lastIdx];
-                const transcripts = Array.from(resultObj).map(r => r.transcript).filter(Boolean);
+                const res = event.results[event.results.length - 1];
+                const transcripts = Array.from(res).map(r => r.transcript);
 
-                if (resultObj.isFinal) {
-                    lastInterimTranscripts = [];
-                    evaluateSpokenChinese(transcripts);
-                } else {
+                if (!res.isFinal) {
                     lastInterimTranscripts = transcripts;
                     const card = currentCard();
-                    const targetHanzi = recordingTarget === 'example' ? (card && card.ex_hanzi) : (card && card.hanzi);
-                    if (targetHanzi && cleanChinesePunctuation(targetHanzi).length <= 2) {
-                        const hit = transcripts.some(t => calculateSimilarity(targetHanzi, t) >= 80);
-                        if (hit) {
-                            lastInterimTranscripts = [];
-                            try { recognition.stop(); } catch (e) {}
-                            evaluateSpokenChinese(transcripts);
-                        }
+                    const targetText = recordingTarget === 'example' ? (card?.ex_hanzi || '') : (card?.hanzi || '');
+                    const cleanTarget = cleanChinesePunctuation(targetText);
+                    if (cleanTarget.length === 1 && transcripts.some(t => cleanChinesePunctuation(t).includes(cleanTarget))) {
+                        lastInterimTranscripts = [];
+                        try { recognition.stop(); } catch (e) {}
+                        evaluateSpokenChinese(transcripts);
                     }
+                    return;
                 }
+
+                lastInterimTranscripts = [];
+                evaluateSpokenChinese(transcripts);
             };
         }
 
-        async function toggleSpeechRecognition(target = 'main') {
-            if (!window.isSecureContext && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
-                showToast('Điện thoại bắt buộc mở trang web qua đường dẫn bảo mật HTTPS (ví dụ Netlify/Vercel) mới dùng được Micro!', 'error');
-                return;
-            }
+        function toggleSpeechRecognition(target = 'main') {
             if (!recognition) {
-                showToast('Trình duyệt trên máy này chưa hỗ trợ nhận diện giọng nói. Hãy mở bằng Chrome (Android) hoặc Safari (iPhone)!', 'error');
+                showToast('Trình duyệt này chưa hỗ trợ nhận diện giọng nói. Hãy dùng Chrome hoặc Safari!', 'error');
                 return;
             }
-            if (isRecording) {
-                try { recognition.stop(); } catch (e) {}
-                return;
-            }
+            if ('speechSynthesis' in window) window.speechSynthesis.cancel();
 
-            recordingTarget = target;
-            if (target === 'example') {
-                hideExSpeechFeedback();
+            if (isRecording) {
+                recognition.stop();
             } else {
-                hideSpeechFeedback();
-            }
-            try {
-                if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-                recognition.start();
-            } catch (e) {
-                try { recognition.stop(); } catch (err) {}
+                recordingTarget = target;
+                target === 'example' ? hideExSpeechFeedback() : hideSpeechFeedback();
+                try {
+                    recognition.start();
+                } catch (e) {
+                    try { recognition.stop(); } catch (_) {}
+                }
             }
         }
 
@@ -1031,25 +1491,59 @@
             return (str || '').replace(/[，。！？、；：“”‘’（）《》\s,.!?;:'"()\-]/g, '').trim();
         }
 
-        const SINGLE_CHAR_HOMOPHONES = [
-            '好号浩耗豪', '是事市试室视世示式', '不步部布簿', '一医衣依椅以已意易',
-            '有友又右幼', '在再载', '这着者', '他她它踏塔', '我握卧', '你拟泥',
-            '去趣区曲', '来莱赖', '吃池迟持尺', '喝河合和何盒', '看坎砍',
-            '听厅停廷', '说硕', '读独毒度渡', '写谢泄械', '买迈麦卖',
-            '大打达答', '小笑晓校效', '多夺朵躲', '少烧稍哨', '冷愣', '热惹',
-            '高糕膏搞告', '快块筷会', '慢漫曼', '新心欣薪信', '旧就救究',
-            '对队兑', '错措挫', '忙盲茫', '累类泪', '饿恶额', '渴可课客克'
-        ];
-
-        function isSingleCharMatch(targetChar, spokenStr) {
-            if (!targetChar || !spokenStr) return false;
-            if (spokenStr.includes(targetChar)) return true;
-            const group = SINGLE_CHAR_HOMOPHONES.find(g => g.includes(targetChar));
-            if (group) {
-                return Array.from(spokenStr).some(ch => group.includes(ch));
-            }
-            return false;
-        }
+        const SINGLE_CHAR_HOMOPHONES = {
+            '好': ['好', '号', '豪', '毫'],
+            '是': ['是', '事', '市', '试', '室', '视', '世'],
+            '不': ['不', '布', '步', '部'],
+            '我': ['我', '握', '卧'],
+            '你': ['你', '拟', '泥'],
+            '他': ['他', '她', '它', '踏'],
+            '她': ['他', '她', '它'],
+            '去': ['去', '趣', '区'],
+            '来': ['来', '莱', '赖'],
+            '吃': ['吃', '池', '迟', '尺'],
+            '喝': ['喝', '河', '合', '和'],
+            '看': ['看', '刊', '勘'],
+            '听': ['听', '厅', '停'],
+            '说': ['说', '硕'],
+            '买': ['买', '卖', '迈'],
+            '卖': ['卖', '买', '迈'],
+            '有': ['有', '友', '又', '右'],
+            '没': ['没', '美', '妹', '每'],
+            '大': ['大', '打', '达'],
+            '小': ['小', '笑', '校', '效'],
+            '多': ['多', '朵', '躲'],
+            '少': ['少', '烧', '稍'],
+            '冷': ['冷', '棱'],
+            '热': ['热', '惹'],
+            '忙': ['忙', '盲', '茫'],
+            '累': ['累', '类', '泪'],
+            '饿': ['饿', '鹅', '恶'],
+            '渴': ['渴', '可', '课', '客'],
+            '对': ['对', '队', '兑'],
+            '错': ['错', '措', '挫'],
+            '请': ['请', '清', '轻', '晴'],
+            '问': ['问', '闻', '文', '稳'],
+            '谢': ['谢', '写', '鞋', '血'],
+            '走': ['走', '奏'],
+            '跑': ['跑', '泡', '炮'],
+            '坐': ['坐', '做', '作', '座'],
+            '站': ['站', '占', '战'],
+            '住': ['住', '助', '注', '祝'],
+            '爱': ['爱', '矮', '艾'],
+            '想': ['想', '向', '象', '像', '响'],
+            '要': ['要', '药', '咬', '腰'],
+            '会': ['会', '回', '惠', '汇'],
+            '能': ['能', '农'],
+            '行': ['行', '醒', '姓', '兴'],
+            '贵': ['贵', '桂', '跪'],
+            '新': ['新', '心', '信', '辛'],
+            '旧': ['旧', '就', '救', '九', '久'],
+            '快': ['快', '块', '筷'],
+            '慢': ['慢', '漫', '满'],
+            '早': ['早', '找', '造', '草'],
+            '晚': ['晚', '碗', '万', '玩']
+        };
 
         function calculateSimilarity(target, spoken) {
             const t = cleanChinesePunctuation(target);
@@ -1058,7 +1552,11 @@
             if (t === s) return 100;
 
             if (t.length === 1) {
-                return isSingleCharMatch(t, s) ? 100 : 0;
+                if (s.includes(t)) return 100;
+                const homophones = SINGLE_CHAR_HOMOPHONES[t];
+                if (homophones && homophones.some(ch => s.includes(ch))) {
+                    return 95;
+                }
             }
 
             let matches = 0;
@@ -1077,36 +1575,26 @@
             const card = currentCard();
             if (!card) return;
 
-            const isExampleMode = recordingTarget === 'example';
-            const targetHanzi = isExampleMode ? card.ex_hanzi : card.hanzi;
-
+            const targetText = recordingTarget === 'example' ? (card.ex_hanzi || '') : card.hanzi;
             let bestScore = 0;
             let bestText = transcripts[0] || '';
 
             transcripts.forEach(text => {
-                const score = calculateSimilarity(targetHanzi, text);
+                const score = calculateSimilarity(targetText, text);
                 if (score > bestScore) {
                     bestScore = score;
                     bestText = text;
                 }
             });
 
-            if (isExampleMode) {
+            if (recordingTarget === 'example') {
                 if (bestScore >= 80) {
                     playBeep(true);
-                    exampleCompleted = true;
-                    showExSpeechFeedback(`Tuyệt vời (${bestScore}%)! Đã mở khóa thẻ tiếp theo. Bạn đọc: "${bestText}"`, 'success');
-                    const exBox = document.getElementById('back-example-box');
-                    exBox.classList.remove('border-amber-300/80', 'dark:border-amber-700/60');
-                    exBox.classList.add('border-emerald-400', 'dark:border-emerald-600');
-                    updateNextButtonLockState();
+                    showExSpeechFeedback(`Chính xác (${bestScore}%)! Bạn đọc: "${bestText}"`, 'success');
+                    unlockExampleChallenge();
                 } else {
                     playBeep(false);
-                    const exBox = document.getElementById('back-example-box');
-                    exBox.classList.remove('animate-card-shake');
-                    void exBox.offsetWidth;
-                    exBox.classList.add('animate-card-shake');
-                    showExSpeechFeedback(`Chưa đạt (${bestScore}%). Máy nghe được: "${bestText}". Hãy đọc lại câu ví dụ!`, 'error');
+                    showExSpeechFeedback(`Chưa khớp (${bestScore}%). Máy nghe được: "${bestText}". Hãy đọc lại câu ví dụ!`, 'error');
                 }
                 return;
             }
@@ -1114,11 +1602,11 @@
             if (bestScore >= 80) {
                 playBeep(true);
                 showSpeechFeedback(`Chính xác (${bestScore}%)! Bạn đọc: "${bestText}"`, 'success');
-                setTimeout(() => flipCard(true), 450);
+                setTimeout(() => flipToStage('back'), 400);
             } else {
                 playBeep(false);
                 triggerCardShake();
-                showSpeechFeedback(`Chưa khớp (${bestScore}%). Máy nghe được: "${bestText}". Thử lại hoặc Xem đáp án!`, 'error');
+                showSpeechFeedback(`Chưa khớp (${bestScore}%). Máy nghe được: "${bestText}". Thử lại hoặc bấm Xem đáp án!`, 'error');
             }
         }
 
@@ -1140,7 +1628,8 @@
         }
 
         function hideSpeechFeedback() {
-            document.getElementById('speech-feedback').classList.add('hidden');
+            const el = document.getElementById('speech-feedback');
+            if (el) el.classList.add('hidden');
         }
 
         function showExSpeechFeedback(msg, type) {
@@ -1208,33 +1697,43 @@
 
             document.getElementById('new-topic-title').value = '';
             closeModal('topic-modal');
+            restoreTopicProgress(currentTopicId);
+            saveTopicProgress();
             renderTopics();
             renderCard();
             showToast(`Đã tạo chủ đề "${title}"!`, 'success');
         }
 
         async function confirmDeleteTopic() {
-            const activeTopic = topics.find(t => t.id === currentTopicId);
+            const activeTopic = topics.find(t => String(t.id) === String(currentTopicId));
             if (!activeTopic) return;
-            if (!confirm(`Bạn có chắc muốn xóa chủ đề "${activeTopic.title}" và toàn bộ thẻ bên trong?`)) return;
 
-            if (supabaseClient) {
-                const { error } = await supabaseClient.from('topics').delete().eq('id', activeTopic.id);
-                if (error) {
-                    showToast('Lỗi xóa chủ đề: ' + error.message, 'error');
-                    return;
+            openConfirmDelete(
+                'Xóa chủ đề?',
+                `Bạn có chắc muốn xóa chủ đề "${activeTopic.title}" và toàn bộ thẻ bên trong không?`,
+                async () => {
+                    if (supabaseClient) {
+                        const { error } = await supabaseClient.from('topics').delete().eq('id', activeTopic.id);
+                        if (error) {
+                            console.error('Lỗi xóa chủ đề:', error.message);
+                            return;
+                        }
+                    }
+
+                    topics = topics.filter(t => String(t.id) !== String(activeTopic.id));
+                    cards = cards.filter(c => String(c.topic_id) !== String(activeTopic.id));
+                    pinnedTopicIds = pinnedTopicIds.filter(id => id !== String(activeTopic.id));
+                    localStorage.setItem('hanngu_pinned_topics', JSON.stringify(pinnedTopicIds));
+                    delete topicProgressMap[activeTopic.id];
+                    localStorage.setItem('hanngu_progress_by_topic', JSON.stringify(topicProgressMap));
+                    saveLocalFallback();
+                    currentTopicId = topics.length > 0 ? topics[0].id : null;
+                    restoreTopicProgress(currentTopicId);
+                    saveTopicProgress();
+                    renderTopics();
+                    renderCard();
                 }
-            }
-
-            topics = topics.filter(t => t.id !== activeTopic.id);
-            cards = cards.filter(c => c.topic_id !== activeTopic.id);
-            saveLocalFallback();
-            currentTopicId = topics.length > 0 ? topics[0].id : null;
-            currentIndex = 0;
-            exampleCompleted = false;
-            renderTopics();
-            renderCard();
-            showToast('Đã xóa chủ đề!', 'info');
+            );
         }
 
         function openAddCardModal() {
@@ -1295,25 +1794,28 @@
         }
 
         async function deleteCurrentCard(e) {
-            e.stopPropagation();
+            if (e) e.stopPropagation();
             const card = currentCard();
             if (!card) return;
-            if (!confirm(`Xóa thẻ "${card.hanzi} - ${card.meaning}"?`)) return;
 
-            if (supabaseClient) {
-                const { error } = await supabaseClient.from('cards').delete().eq('id', card.id);
-                if (error) {
-                    showToast('Lỗi xóa thẻ: ' + error.message, 'error');
-                    return;
+            openConfirmDelete(
+                'Xóa thẻ học?',
+                `Bạn có chắc muốn xóa thẻ "${card.hanzi} - ${card.meaning}" không?`,
+                async () => {
+                    if (supabaseClient) {
+                        const { error } = await supabaseClient.from('cards').delete().eq('id', card.id);
+                        if (error) {
+                            console.error('Lỗi xóa thẻ:', error.message);
+                            return;
+                        }
+                    }
+
+                    cards = cards.filter(c => String(c.id) !== String(card.id));
+                    saveLocalFallback();
+                    renderTopics();
+                    renderCard();
                 }
-            }
-
-            cards = cards.filter(c => c.id !== card.id);
-            saveLocalFallback();
-            exampleCompleted = false;
-            renderTopics();
-            renderCard();
-            showToast('Đã xóa thẻ!', 'info');
+            );
         }
 
         function downloadExcelTemplate() {
@@ -1339,30 +1841,30 @@
                     'Nghĩa ví dụ': 'Ông chủ ơi, xin hỏi cái này bao nhiêu tiền?'
                 },
                 {
-                    'Chủ đề': 'Giao tiếp công việc',
-                    'Loại thẻ': 'Từ vựng',
-                    'Chữ Hán': '没问题',
-                    'Pinyin': 'méi wèntí',
-                    'Nghĩa tiếng Việt': 'Không thành vấn đề',
-                    'Câu ví dụ (Hán)': '这件事交给我吧，没问题！',
-                    'Pinyin ví dụ': 'Zhè jiàn shì jiāo gěi wǒ ba, méi wèntí!',
-                    'Nghĩa ví dụ': 'Việc này cứ giao cho tôi, không thành vấn đề!'
+                    'Chủ đề': 'Nhà hàng & Ẩm thực',
+                    'Loại thẻ': 'Câu giao tiếp',
+                    'Chữ Hán': '请给我菜单',
+                    'Pinyin': 'qǐng gěi wǒ càidān',
+                    'Nghĩa tiếng Việt': 'Làm ơn cho tôi xem thực đơn',
+                    'Câu ví dụ (Hán)': '服务员，请给我菜单，谢谢！',
+                    'Pinyin ví dụ': 'Fúwùyuán, qǐng gěi wǒ càidān, xièxie!',
+                    'Nghĩa ví dụ': 'Phục vụ ơi, làm ơn cho tôi thực đơn, cảm ơn!'
                 }
             ];
             const ws = XLSX.utils.json_to_sheet(sampleRows);
             ws['!cols'] = [
-                { wch: 22 }, { wch: 15 }, { wch: 18 }, { wch: 22 },
-                { wch: 25 }, { wch: 30 }, { wch: 32 }, { wch: 35 }
+                { wch: 22 }, { wch: 16 }, { wch: 20 }, { wch: 24 },
+                { wch: 28 }, { wch: 30 }, { wch: 34 }, { wch: 36 }
             ];
             const wb = XLSX.utils.book_new();
             XLSX.utils.book_append_sheet(wb, ws, 'Mau_Tu_Vung_Tieng_Trung');
             XLSX.writeFile(wb, 'HanNgu_PhanXa_File_Mau.xlsx');
-            showToast('Đã tải xuống file Excel mẫu kèm ví dụ ứng dụng!', 'success');
+            showToast('Đã tải xuống file Excel mẫu!', 'success');
         }
 
         function handleExcelUpload(event) {
             const input = event.target;
-            const file = input.files && input.files[0];
+            const file = input.files[0];
             if (!file) return;
 
             pendingExcelRows = [];
@@ -1377,7 +1879,7 @@
                     const data = new Uint8Array(e.target.result);
                     const workbook = XLSX.read(data, { type: 'array' });
                     const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
-                    const rows = XLSX.utils.sheet_to_json(firstSheet, { defval: '' });
+                    const rows = XLSX.utils.sheet_to_json(firstSheet);
 
                     pendingExcelRows = rows.map(r => ({
                         topicTitle: sanitizeText(r['Chủ đề'] || r['Chu de'] || 'Chủ đề chung'),
@@ -1385,37 +1887,36 @@
                         hanzi: sanitizeText(r['Chữ Hán'] || r['Chu Han'] || ''),
                         pinyin: sanitizeText(r['Pinyin'] || ''),
                         meaning: sanitizeText(r['Nghĩa tiếng Việt'] || r['Nghia tieng Viet'] || ''),
-                        ex_hanzi: sanitizeText(r['Câu ví dụ (Hán)'] || r['Cau vi du (Han)'] || r['Cau vi du'] || r['Ví dụ ứng dụng'] || ''),
-                        ex_pinyin: sanitizeText(r['Pinyin ví dụ'] || r['Pinyin vi du'] || ''),
-                        ex_meaning: sanitizeText(r['Nghĩa ví dụ'] || r['Nghia vi du'] || '')
+                        ex_hanzi: sanitizeText(r['Câu ví dụ (Hán)'] || r['Cau vi du'] || ''),
+                        ex_pinyin: sanitizeText(r['Pinyin ví dụ'] || ''),
+                        ex_meaning: sanitizeText(r['Nghĩa ví dụ'] || '')
                     })).filter(item => item.hanzi && item.meaning);
 
                     if (pendingExcelRows.length === 0) {
-                        showToast('Không tìm thấy dòng hợp lệ (cần có cột Chữ Hán và Nghĩa tiếng Việt)! Hãy chọn lại file khác.', 'error');
+                        showToast('Không tìm thấy dòng hợp lệ (cần có cột Chữ Hán và Nghĩa tiếng Việt)!', 'error');
                         return;
                     }
 
                     document.getElementById('excel-preview-count').textContent = pendingExcelRows.length;
                     pendingExcelRows.forEach((row, index) => {
                         const tr = document.createElement('tr');
-                        tr.className = 'hover:bg-slate-50 dark:hover:bg-slate-800/60 whitespace-nowrap';
+                        tr.className = 'hover:bg-slate-50 dark:hover:bg-slate-800/60';
                         tr.innerHTML = `
-                            <td class="p-2 text-slate-400">${index + 1}</td>
-                            <td class="p-2 font-medium">${row.topicTitle}</td>
-                            <td class="p-2">${row.card_type}</td>
-                            <td class="p-2 font-chinese font-bold text-slate-900 dark:text-white">${row.hanzi}</td>
-                            <td class="p-2 text-rose-600 dark:text-rose-400">${row.pinyin || '—'}</td>
-                            <td class="p-2">${row.meaning}</td>
-                            <td class="p-2 font-chinese">${row.ex_hanzi || '—'}</td>
-                            <td class="p-2 text-slate-500">${row.ex_pinyin || '—'}</td>
-                            <td class="p-2 text-slate-500">${row.ex_meaning || '—'}</td>
+                            <td class="p-2 text-slate-400 whitespace-nowrap">${index + 1}</td>
+                            <td class="p-2 font-medium whitespace-nowrap">${row.topicTitle}</td>
+                            <td class="p-2 whitespace-nowrap">${row.card_type}</td>
+                            <td class="p-2 font-chinese font-semibold whitespace-nowrap">${row.hanzi}</td>
+                            <td class="p-2 whitespace-nowrap">${row.pinyin}</td>
+                            <td class="p-2 whitespace-nowrap">${row.meaning}</td>
+                            <td class="p-2 font-chinese whitespace-nowrap">${row.ex_hanzi || '-'}</td>
+                            <td class="p-2 whitespace-nowrap">${row.ex_pinyin || '-'}</td>
+                            <td class="p-2 whitespace-nowrap">${row.ex_meaning || '-'}</td>
                         `;
                         tbody.appendChild(tr);
                     });
                     previewSection.classList.remove('hidden');
-                    showToast(`Đã đọc xong ${pendingExcelRows.length} thẻ từ file "${file.name}"!`, 'success');
                 } catch (err) {
-                    showToast('Lỗi đọc file Excel: ' + err.message + '. Hãy chọn lại file khác!', 'error');
+                    showToast('Lỗi đọc file Excel: ' + err.message, 'error');
                 } finally {
                     input.value = '';
                 }
@@ -1531,11 +2032,23 @@
             }
         }
 
+        document.addEventListener('click', (e) => {
+            const panel = document.getElementById('topic-dropdown-panel');
+            const toggleBtn = document.getElementById('topic-menu-toggle');
+            if (panel && !panel.classList.contains('hidden')) {
+                if (!panel.contains(e.target) && (!toggleBtn || !toggleBtn.contains(e.target))) {
+                    toggleTopicMenu(false);
+                }
+            }
+        });
+
         document.addEventListener('keydown', (e) => {
             if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
             if (e.code === 'Space') {
                 e.preventDefault();
-                flipCard(!isFlipped);
+                if (cardStage === 'front') flipToStage('back');
+                else if (cardStage === 'back' && writingRequired && exampleCompleted) flipToStage('writing');
+                else flipToStage('front');
             } else if (e.code === 'ArrowRight') {
                 nextCard();
             } else if (e.code === 'ArrowLeft') {
