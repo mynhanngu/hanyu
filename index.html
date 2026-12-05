@@ -78,6 +78,18 @@
                 </div>
             </div>
 
+            <!-- Cụm chuyển chế độ chính: Thẻ 4 Mặt vs Nghe & Phản Xạ -->
+            <div class="flex items-center bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200/70 dark:border-slate-700/70">
+                <button type="button" id="app-tab-flashcard" onclick="switchAppTab('flashcard')" class="px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-all bg-white dark:bg-slate-900 text-rose-600 dark:text-rose-400 shadow-sm flex items-center gap-1.5">
+                    <i class="fa-solid fa-layer-group"></i>
+                    <span>Thẻ 4 Mặt</span>
+                </button>
+                <button type="button" id="app-tab-listening" onclick="switchAppTab('listening')" class="px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900 flex items-center gap-1.5">
+                    <i class="fa-solid fa-headset"></i>
+                    <span>Nghe & Phản Xạ</span>
+                </button>
+            </div>
+
             <div class="flex items-center gap-1 sm:gap-2 shrink-0">
                 <button onclick="openModal('supabase-modal')" id="db-status-btn" class="p-1.5 flex items-center justify-center transition-transform active:scale-90" title="Chưa kết nối Supabase (Bấm để cấu hình)">
                     <span id="db-status-dot" class="w-2 h-2 rounded-full bg-rose-500 block"></span>
@@ -102,7 +114,7 @@
 
     <main class="flex-1 max-w-5xl w-full mx-auto px-3 sm:px-4 py-3 sm:py-5 flex flex-col gap-3 sm:gap-5">
 
-        <!-- Danh sách Chủ đề (Menu thu gọn / mở ra) -->
+        <!-- Danh sách Chủ đề (Dùng chung cho cả 2 khu vực) -->
         <section class="relative z-20">
             <div class="flex items-center gap-1.5 sm:gap-2">
                 <button type="button" id="topic-menu-toggle" onclick="toggleTopicMenu()" class="flex-1 min-w-0 px-3.5 py-2.5 rounded-2xl bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800/90 border border-slate-200 dark:border-slate-800 shadow-sm transition-all flex items-center justify-between gap-2 text-left">
@@ -144,6 +156,9 @@
             </div>
         </section>
 
+        <!-- ==================== KHU VỰC 1: THẺ 4 MẶT ==================== -->
+        <div id="flashcard-workspace" class="flex-1 flex flex-col gap-3 sm:gap-5">
+
         <!-- Thanh thông tin chủ đề & Chế độ học -->
         <section class="bg-white dark:bg-slate-900 rounded-2xl p-3 sm:p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm flex flex-col gap-2.5 sm:gap-3.5">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
@@ -181,6 +196,7 @@
                     <button onclick="setTypeFilter('all')" id="filter-all" class="px-2 py-1 rounded-lg text-[11px] sm:text-xs font-medium bg-slate-800 text-white dark:bg-slate-200 dark:text-slate-900">Tất cả</button>
                     <button onclick="setTypeFilter('Từ vựng')" id="filter-word" class="px-2 py-1 rounded-lg text-[11px] sm:text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">Từ vựng</button>
                     <button onclick="setTypeFilter('Câu giao tiếp')" id="filter-sentence" class="px-2 py-1 rounded-lg text-[11px] sm:text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">Câu giao tiếp</button>
+                    <button onclick="setTypeFilter('Hội thoại phản xạ')" id="filter-dialogue" class="px-2 py-1 rounded-lg text-[11px] sm:text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">Hội thoại</button>
                 </div>
 
                 <div class="flex items-center gap-2.5">
@@ -257,7 +273,10 @@
                             </span>
                             <div class="flex items-center gap-1.5">
                                 <button type="button" id="go-writing-face-btn" onclick="flipToStage('writing'); event.stopPropagation();" class="hidden text-xs font-semibold text-indigo-600 dark:text-indigo-400 flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100">
-                                    <i class="fa-solid fa-pen-nib pointer-events-none"></i> Luyện viết
+                                    <i class="fa-solid fa-pen-nib pointer-events-none"></i> Mặt 3
+                                </button>
+                                <button type="button" id="go-blind-face-btn" onclick="flipToStage('blind-writing'); event.stopPropagation();" class="hidden text-xs font-semibold text-purple-600 dark:text-purple-400 flex items-center gap-1 px-2.5 py-1 rounded-lg bg-purple-50 dark:bg-purple-950/60 hover:bg-purple-100">
+                                    <i class="fa-solid fa-brain pointer-events-none"></i> Mặt 4
                                 </button>
                                 <button type="button" onclick="flipToStage('front'); event.stopPropagation();" class="text-xs font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
                                     <i class="fa-solid fa-rotate-left pointer-events-none"></i> Mặt 1
@@ -265,65 +284,60 @@
                             </div>
                         </div>
 
-                        <div class="my-auto text-center py-2 flex flex-col items-center overflow-y-auto">
-                            <div id="back-hanzi" class="font-chinese text-2xl sm:text-4xl font-bold text-slate-900 dark:text-white tracking-wide mb-1">
-                                你好
-                            </div>
-                            <div id="back-pinyin" class="text-sm sm:text-base font-medium text-rose-600 dark:text-rose-400 mb-1.5">
-                                nǐ hǎo
-                            </div>
-                            <div id="back-meaning" class="text-base sm:text-lg font-bold text-slate-700 dark:text-slate-200 mb-3">
-                                Xin chào
-                            </div>
-
-                            <div class="flex items-center gap-2 mb-3" onclick="event.stopPropagation()">
-                                <button type="button" onclick="speakChinese(currentCard().hanzi, 0.95)" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/60 dark:hover:bg-rose-900/70 text-rose-600 dark:text-rose-300 text-xs font-semibold flex items-center gap-1.5 transition-colors">
-                                    <i class="fa-solid fa-volume-high pointer-events-none"></i> Đọc chuẩn
-                                </button>
-                                <button type="button" onclick="speakChinese(currentCard().hanzi, 0.6)" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold flex items-center gap-1.5 transition-colors">
-                                    <i class="fa-solid fa-turtle pointer-events-none"></i> Đọc chậm
+                        <div class="my-auto text-center py-1 flex flex-col items-center justify-center overflow-y-auto">
+                            <div class="flex items-center justify-center gap-2 mb-1">
+                                <h3 id="back-hanzi" class="font-chinese text-2xl sm:text-4xl font-bold text-slate-900 dark:text-white leading-snug"></h3>
+                                <button type="button" onclick="speakChinese(currentCard()?.hanzi, 0.9); event.stopPropagation();" class="w-9 h-9 rounded-full bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0 transition-transform active:scale-90" title="Nghe phát âm chuẩn">
+                                    <i class="fa-solid fa-volume-high text-sm pointer-events-none"></i>
                                 </button>
                             </div>
+                            <p id="back-pinyin" class="text-xs sm:text-base font-semibold text-rose-600 dark:text-rose-400 mb-1"></p>
+                            <p id="back-meaning" class="text-sm sm:text-lg font-bold text-slate-800 dark:text-slate-100 mb-2.5"></p>
 
-                            <!-- Khung Ví dụ ứng dụng (Bắt buộc đọc đúng để mở khóa thẻ tiếp) -->
                             <div id="back-example-box" class="w-full bg-amber-50/70 dark:bg-slate-800/80 rounded-2xl p-3 text-left border-2 border-amber-300/80 dark:border-amber-700/60 transition-colors" onclick="event.stopPropagation()">
                                 <div class="flex items-center justify-between gap-2 mb-1">
                                     <span class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400">
                                         Ví dụ ứng dụng
                                     </span>
-                                    <button type="button" onclick="speakChinese(currentCard().ex_hanzi, 0.9)" class="text-rose-600 dark:text-rose-400 hover:underline text-xs font-semibold flex items-center gap-1">
-                                        <i class="fa-solid fa-volume-low pointer-events-none"></i> Nghe mẫu
-                                    </button>
+                                    <div class="flex items-center gap-1.5">
+                                        <button type="button" onclick="speakChinese(currentCard()?.ex_hanzi, 0.85)" class="w-7 h-7 rounded-full bg-white dark:bg-slate-700 text-amber-600 dark:text-amber-300 shadow-sm flex items-center justify-center text-xs" title="Nghe câu ví dụ">
+                                            <i class="fa-solid fa-volume-low pointer-events-none"></i>
+                                        </button>
+                                        <button type="button" id="ex-mic-btn" onclick="toggleSpeechRecognition('example')" class="relative px-2.5 py-1 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-bold flex items-center gap-1 shadow-sm transition-all">
+                                            <i class="fa-solid fa-microphone pointer-events-none"></i>
+                                            <span id="ex-mic-label" class="pointer-events-none">Đọc câu ví dụ</span>
+                                        </button>
+                                        <button type="button" id="skip-ex-btn" onclick="unlockExampleChallenge()" class="text-[11px] font-semibold text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 underline px-1">
+                                            Bỏ qua
+                                        </button>
+                                    </div>
                                 </div>
-                                <p id="back-ex-hanzi" class="font-chinese text-sm sm:text-base font-semibold text-slate-800 dark:text-slate-100"></p>
-                                <p id="back-ex-pinyin" class="text-xs text-rose-600 dark:text-rose-400 mt-0.5"></p>
-                                <p id="back-ex-meaning" class="text-xs text-slate-600 dark:text-slate-400 mt-0.5 mb-2"></p>
-
-                                <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-amber-200/70 dark:border-slate-700">
-                                    <button type="button" id="ex-mic-btn" onclick="toggleSpeechRecognition('example')" class="relative px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 active:scale-95 text-white font-semibold text-xs shadow-sm transition-all flex items-center gap-1.5">
-                                        <i class="fa-solid fa-microphone pointer-events-none"></i>
-                                        <span id="ex-mic-label" class="pointer-events-none">Đọc câu ví dụ</span>
-                                    </button>
-                                    <button id="skip-ex-btn" type="button" onclick="unlockExampleChallenge()" class="text-[11px] font-semibold text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 underline">
-                                        Bỏ qua ví dụ
-                                    </button>
-                                </div>
-                                <div id="ex-speech-feedback" class="hidden mt-2 rounded-lg px-2.5 py-1.5 text-[11px] font-medium"></div>
+                                <p id="back-ex-hanzi" class="font-chinese text-sm sm:text-base font-bold text-slate-900 dark:text-white leading-snug"></p>
+                                <p id="back-ex-pinyin" class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5"></p>
+                                <p id="back-ex-meaning" class="text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 mt-0.5"></p>
+                                <div id="ex-speech-feedback" class="hidden mt-2 rounded-xl px-2.5 py-1.5 text-[11px] font-medium"></div>
                             </div>
+                        </div>
+
+                        <div class="text-center text-[11px] text-slate-400 shrink-0 pt-1">
+                            Chạm vào vùng trống trên thẻ để lật lại Mặt 1
                         </div>
                     </div>
 
-                    <!-- MẶT 3: LUYỆN VIẾT CHỮ HÁN (Áp dụng cho Từ vựng trên Máy tính, Tablet & Điện thoại) -->
+                    <!-- MẶT 3: LUYỆN VIẾT CÓ NÉT MỜ HƯỚNG DẪN -->
                     <div id="card-writing" class="hidden absolute inset-0 bg-gradient-to-br from-indigo-50/95 via-white to-slate-50 dark:from-slate-900 dark:via-slate-900 dark:to-indigo-950/50 rounded-3xl border-2 border-indigo-300 dark:border-indigo-800 shadow-xl p-4 sm:p-6 flex flex-col justify-between z-10" onclick="event.stopPropagation()">
-                        <div class="flex items-center justify-between gap-2 shrink-0">
-                            <span class="px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-semibold bg-indigo-100 text-indigo-700 dark:bg-indigo-950/80 dark:text-indigo-300 flex items-center gap-1.5">
-                                <i class="fa-solid fa-pen-nib"></i> Mặt 3 · Luyện viết (<span id="writing-char-progress">1/1</span>)
+                        <div class="flex items-center justify-between gap-1.5 shrink-0">
+                            <span class="px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-semibold bg-indigo-100 text-indigo-700 dark:bg-indigo-950/80 dark:text-indigo-300 flex items-center gap-1">
+                                <i class="fa-solid fa-pen-nib"></i> Mặt 3 · Tập tô (<span id="writing-char-progress">1/1</span>)
                             </span>
-                            <div class="flex items-center gap-1.5">
-                                <button type="button" onclick="flipToStage('back')" class="text-xs font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 flex items-center gap-1 px-2.5 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+                            <div class="flex items-center gap-1">
+                                <button type="button" onclick="flipToStage('back')" class="text-[11px] sm:text-xs font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
                                     <i class="fa-solid fa-rotate-left"></i> Mặt 2
                                 </button>
-                                <button type="button" id="skip-writing-btn" onclick="unlockWritingChallenge()" class="text-[11px] font-semibold text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 underline px-1.5 py-1">
+                                <button type="button" onclick="flipToStage('blind-writing')" class="text-[11px] sm:text-xs font-semibold text-purple-600 dark:text-purple-300 bg-purple-100/80 hover:bg-purple-200/80 dark:bg-purple-950/80 flex items-center gap-1 px-2.5 py-1 rounded-lg">
+                                    Mặt 4 <i class="fa-solid fa-arrow-right"></i>
+                                </button>
+                                <button type="button" id="skip-writing-btn" onclick="unlockWritingChallenge()" class="text-[11px] font-semibold text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 underline px-1 py-1">
                                     Bỏ qua
                                 </button>
                             </div>
@@ -358,6 +372,59 @@
                             </p>
                         </div>
                     </div>
+
+                    <!-- MẶT 4: TỰ VIẾT KHÔNG HƯỚNG DẪN & PHÂN TÍCH ĐÚNG/SAI NÉT -->
+                    <div id="card-blind-writing" class="hidden absolute inset-0 bg-gradient-to-br from-purple-50/95 via-white to-slate-50 dark:from-slate-900 dark:via-slate-900 dark:to-purple-950/50 rounded-3xl border-2 border-purple-300 dark:border-purple-800 shadow-xl p-4 sm:p-6 flex flex-col justify-between z-10" onclick="event.stopPropagation()">
+                        <div class="flex items-center justify-between gap-1.5 shrink-0">
+                            <span class="px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-semibold bg-purple-100 text-purple-700 dark:bg-purple-950/80 dark:text-purple-300 flex items-center gap-1">
+                                <i class="fa-solid fa-brain"></i> Mặt 4 · Tự viết (<span id="blind-char-progress">1/1</span>)
+                            </span>
+                            <div class="flex items-center gap-1">
+                                <button type="button" onclick="flipToStage('writing')" class="text-[11px] sm:text-xs font-semibold text-indigo-600 dark:text-indigo-300 bg-indigo-100/80 hover:bg-indigo-200/80 dark:bg-indigo-950/80 flex items-center gap-1 px-2.5 py-1 rounded-lg" title="Quay lại Mặt 3 để xem nét mờ">
+                                    <i class="fa-solid fa-eye"></i> Mặt 3 (Xem nét)
+                                </button>
+                                <button type="button" id="skip-blind-btn" onclick="unlockBlindWritingChallenge()" class="text-[11px] font-semibold text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 underline px-1 py-1">
+                                    Bỏ qua
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="my-auto flex flex-col items-center justify-center py-1">
+                            <div class="text-center mb-1.5">
+                                <span id="blind-word-pinyin" class="text-xs sm:text-sm font-semibold text-rose-600 dark:text-rose-400"></span>
+                                <span class="mx-1.5 text-slate-300">•</span>
+                                <span id="blind-word-meaning" class="text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200"></span>
+                            </div>
+
+                            <div id="blind-char-tabs" class="flex flex-wrap items-center justify-center gap-1.5 mb-2"></div>
+
+                            <div class="relative flex items-center justify-center">
+                                <div class="relative w-[190px] h-[190px] sm:w-[210px] sm:h-[210px] bg-white rounded-2xl border-2 border-purple-200 dark:border-purple-700 shadow-inner overflow-hidden select-none" style="touch-action: none;">
+                                    <!-- Lưới điền tự (Tian Zi Ge) giúp căn bố cục chữ khi không có nét mờ -->
+                                    <svg class="absolute inset-0 w-full h-full pointer-events-none opacity-35" viewBox="0 0 100 100">
+                                        <line x1="50" y1="0" x2="50" y2="100" stroke="#a855f7" stroke-width="0.7" stroke-dasharray="2,2" />
+                                        <line x1="0" y1="50" x2="100" y2="50" stroke="#a855f7" stroke-width="0.7" stroke-dasharray="2,2" />
+                                        <line x1="0" y1="0" x2="100" y2="100" stroke="#cbd5e1" stroke-width="0.5" stroke-dasharray="2,2" />
+                                        <line x1="100" y1="0" x2="0" y2="100" stroke="#cbd5e1" stroke-width="0.5" stroke-dasharray="2,2" />
+                                    </svg>
+                                    <div id="hanzi-blind-target" class="relative w-full h-full"></div>
+                                </div>
+                            </div>
+
+                            <div class="flex items-center justify-center gap-2 mt-2">
+                                <button type="button" onclick="flipToStage('writing')" class="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300 text-xs font-semibold flex items-center gap-1.5 transition-colors">
+                                    <i class="fa-regular fa-lightbulb"></i> Quên nét? Xem Mặt 3
+                                </button>
+                                <button type="button" onclick="loadBlindWritingChar(blindCharIndex)" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center gap-1.5 transition-colors">
+                                    <i class="fa-solid fa-rotate-right"></i> Viết lại
+                                </button>
+                            </div>
+
+                            <div id="blind-analysis-box" class="mt-1.5 px-3 py-1 rounded-xl text-[11px] sm:text-xs font-semibold text-purple-700 dark:text-purple-300 bg-purple-100/70 dark:bg-purple-950/60 text-center max-w-full">
+                                Tự nhớ và viết đúng thứ tự nét (không có nét mẫu)
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -376,6 +443,180 @@
                 <p id="next-lock-hint" class="hidden text-[11px] sm:text-xs text-center font-semibold text-amber-600 dark:text-amber-400 px-2">
                     <i class="fa-solid fa-circle-info mr-1"></i>Lật thẻ và đọc đúng câu ví dụ để mở khóa thẻ tiếp theo!
                 </p>
+            </div>
+        </section>
+        </div>
+
+        <!-- ==================== KHU VỰC 2: NGHE & BẬT PHẢN XẠ TỨC THÌ ==================== -->
+        <section id="listening-workspace" class="hidden flex-1 flex flex-col gap-3 sm:gap-4">
+            <!-- Thanh điều khiển Nghe & Phản Xạ -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-3 sm:p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm flex flex-col gap-3">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <div class="grid grid-cols-2 sm:flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl w-full sm:w-auto">
+                        <button type="button" id="listen-mode-dialogue" onclick="setListeningMode('dialogue')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-rose-600 text-white shadow-sm flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-comments"></i>
+                            <span>Đối Đáp Phản Xạ</span>
+                        </button>
+                        <button type="button" id="listen-mode-shadowing" onclick="setListeningMode('shadowing')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900 flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-ear-listen"></i>
+                            <span>Tắm Nghe & Nhại</span>
+                        </button>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-between sm:justify-end gap-2">
+                        <div class="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 px-2 py-1 rounded-xl text-[11px] font-bold">
+                            <span class="text-slate-400 mr-1">Tốc độ:</span>
+                            <button type="button" onclick="setListeningRate(0.8)" id="rate-btn-0.8" class="px-2 py-0.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700">0.8x</button>
+                            <button type="button" onclick="setListeningRate(1.0)" id="rate-btn-1" class="px-2 py-0.5 rounded-lg bg-rose-600 text-white shadow-sm">1.0x</button>
+                            <button type="button" onclick="setListeningRate(1.2)" id="rate-btn-1.2" class="px-2 py-0.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700">1.2x</button>
+                        </div>
+
+                        <label class="flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer select-none bg-slate-100 dark:bg-slate-800 px-2.5 py-1.5 rounded-xl">
+                            <input type="checkbox" id="blind-listen-toggle" checked onchange="renderListeningView()" class="rounded text-rose-600 focus:ring-rose-500">
+                            <span>Ẩn chữ Hán (Luyện tai)</span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CHẾ ĐỘ A: ĐỐI ĐÁP PHẢN XẠ (NGHE HỎI -> BẬT TRẢ LỜI TỨC THÌ) -->
+            <div id="dialogue-panel" class="w-full max-w-2xl mx-auto bg-white dark:bg-slate-900 rounded-3xl border-2 border-slate-200/90 dark:border-slate-800 shadow-xl p-4 sm:p-7 flex flex-col gap-4">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-50 text-rose-600 dark:bg-rose-950/70 dark:text-rose-400 flex items-center gap-1.5">
+                        <i class="fa-solid fa-bolt"></i> Phản xạ hội thoại tức thì
+                    </span>
+                    <div class="flex items-center gap-2">
+                        <span id="dialogue-counter" class="text-xs font-bold text-slate-400">1 / 1</span>
+                        <button type="button" onclick="openAddDialogueModal()" class="px-2.5 py-1 rounded-xl bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 text-xs font-bold flex items-center gap-1">
+                            <i class="fa-solid fa-plus"></i> Thêm tình huống
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Khung Câu Hỏi Từ Người Bản Xứ (Máy đọc) -->
+                <div class="bg-slate-50 dark:bg-slate-800/80 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-700/80 flex flex-col items-center text-center gap-2">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">1. Nghe câu hỏi từ đối phương</span>
+                    
+                    <button type="button" onclick="playDialoguePrompt(false)" class="w-14 h-14 rounded-2xl bg-gradient-to-br from-rose-500 to-amber-500 hover:scale-105 active:scale-95 text-white shadow-lg shadow-rose-500/25 flex items-center justify-center text-xl transition-transform" title="Nghe lại câu hỏi">
+                        <i class="fa-solid fa-volume-high"></i>
+                    </button>
+
+                    <div id="dialogue-prompt-text-wrap" class="w-full mt-1">
+                        <p id="dialogue-prompt-masked" class="text-xs sm:text-sm font-semibold text-slate-500 dark:text-slate-400 italic">
+                            <i class="fa-solid fa-ear-listen text-rose-500 mr-1"></i> Đang ẩn chữ Hán để luyện tai nghe...
+                        </p>
+                        <div id="dialogue-prompt-revealed" class="hidden">
+                            <p id="dialogue-q-hanzi" class="font-chinese text-xl sm:text-2xl font-bold text-slate-900 dark:text-white"></p>
+                            <p id="dialogue-q-pinyin" class="text-xs sm:text-sm font-medium text-rose-600 dark:text-rose-400 mt-0.5"></p>
+                            <p id="dialogue-q-meaning" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5"></p>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-2 mt-1">
+                        <button type="button" onclick="playDialoguePrompt(true)" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm">
+                            <i class="fa-solid fa-play"></i> Nghe hỏi & Tự bật Mic
+                        </button>
+                        <button type="button" id="toggle-prompt-sub-btn" onclick="toggleDialogueSubtitle()" class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-slate-700 dark:text-slate-200 text-xs font-semibold">
+                            <i class="fa-regular fa-eye mr-1"></i> Hiện chữ hỏi
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Khung Gợi Ý Ý Trả Lời & Thu Âm Phản Xạ -->
+                <div class="bg-emerald-50/60 dark:bg-emerald-950/25 rounded-2xl p-4 border-2 border-emerald-200/80 dark:border-emerald-800/60 flex flex-col items-center text-center gap-2.5">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">2. Bật miệng trả lời ngay</span>
+                    <p id="dialogue-hint-vi" class="text-base sm:text-xl font-extrabold text-slate-900 dark:text-white leading-snug"></p>
+
+                    <!-- Thanh đếm ngược phản xạ -->
+                    <div id="reflex-timer-wrap" class="hidden w-full max-w-xs">
+                        <div class="flex justify-between text-[11px] font-bold text-amber-600 dark:text-amber-400 mb-1">
+                            <span>Chuẩn bị bật mic...</span>
+                            <span id="reflex-countdown-sec">2.0s</span>
+                        </div>
+                        <div class="w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+                            <div id="reflex-progress-bar" class="h-full bg-amber-500 transition-all duration-100" style="width: 100%"></div>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-center gap-2">
+                        <button type="button" id="dialogue-mic-btn" onclick="toggleSpeechRecognition('dialogue')" class="relative px-4 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-lg shadow-emerald-500/25 transition-all flex items-center gap-2">
+                            <i class="fa-solid fa-microphone pointer-events-none"></i>
+                            <span id="dialogue-mic-label" class="pointer-events-none">Bấm trả lời ngay</span>
+                        </button>
+
+                        <button type="button" onclick="revealDialogueSampleAnswer()" class="px-3.5 py-3 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs sm:text-sm hover:bg-slate-50 transition-colors">
+                            Xem câu mẫu
+                        </button>
+                    </div>
+
+                    <!-- Đáp án mẫu đối chiếu -->
+                    <div id="dialogue-sample-box" class="hidden w-full bg-white dark:bg-slate-800 rounded-xl p-3 border border-emerald-200 dark:border-emerald-800 text-center">
+                        <div class="flex items-center justify-center gap-2">
+                            <p id="dialogue-a-hanzi" class="font-chinese text-lg sm:text-xl font-bold text-emerald-700 dark:text-emerald-300"></p>
+                            <button type="button" onclick="speakChinese(currentDialogueItem()?.a_hanzi, listeningRate)" class="w-7 h-7 rounded-full bg-emerald-50 dark:bg-emerald-950 text-emerald-600 flex items-center justify-center text-xs">
+                                <i class="fa-solid fa-volume-high"></i>
+                            </button>
+                        </div>
+                        <p id="dialogue-a-pinyin" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5"></p>
+                        <p id="dialogue-a-meaning" class="text-xs font-medium text-slate-700 dark:text-slate-200 mt-0.5"></p>
+                    </div>
+
+                    <div id="dialogue-feedback" class="hidden w-full rounded-xl px-3 py-2 text-xs sm:text-sm font-semibold text-center"></div>
+                </div>
+
+                <!-- Điều hướng câu đối đáp -->
+                <div class="grid grid-cols-2 gap-3 pt-1">
+                    <button type="button" onclick="prevDialogue()" class="py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs sm:text-sm flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-arrow-left"></i> Câu trước
+                    </button>
+                    <button type="button" onclick="nextDialogue()" class="py-2.5 rounded-2xl bg-slate-900 dark:bg-slate-100 hover:bg-slate-800 text-white dark:text-slate-900 font-bold text-xs sm:text-sm flex items-center justify-center gap-2">
+                        <span>Câu tiếp</span> <i class="fa-solid fa-arrow-right"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- CHẾ ĐỘ B: TẮM NGHE & NHẠI NHANH (SHADOWING LOOP TỰ ĐỘNG) -->
+            <div id="shadowing-panel" class="hidden w-full max-w-2xl mx-auto bg-white dark:bg-slate-900 rounded-3xl border-2 border-indigo-200/80 dark:border-indigo-900/60 shadow-xl p-4 sm:p-7 flex flex-col gap-4 text-center">
+                <div class="flex items-center justify-between">
+                    <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-indigo-50 text-indigo-600 dark:bg-indigo-950/70 dark:text-indigo-300 flex items-center gap-1.5">
+                        <i class="fa-solid fa-repeat"></i> Tắm nghe & Nhại theo nhịp
+                    </span>
+                    <span id="shadowing-counter" class="text-xs font-bold text-slate-400">1 / 1</span>
+                </div>
+
+                <div class="bg-indigo-50/60 dark:bg-slate-800/80 rounded-2xl p-5 sm:p-7 border border-indigo-100 dark:border-slate-700 flex flex-col items-center justify-center min-h-[210px] gap-2.5">
+                    <span id="shadowing-stage-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-sm">
+                        Bấm "Bắt đầu chạy tự động" để luyện nghe
+                    </span>
+
+                    <div id="shadowing-masked-view" class="py-3">
+                        <div class="w-16 h-16 rounded-full bg-indigo-600/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center text-2xl mx-auto mb-2">
+                            <i class="fa-solid fa-headphones-simple"></i>
+                        </div>
+                        <p class="text-xs sm:text-sm font-semibold text-slate-500 dark:text-slate-400">Tập trung nghe âm thanh & nhại lại theo ngữ điệu</p>
+                    </div>
+
+                    <div id="shadowing-revealed-view" class="hidden py-1">
+                        <p id="shadowing-hanzi" class="font-chinese text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white leading-snug"></p>
+                        <p id="shadowing-pinyin" class="text-xs sm:text-base font-semibold text-rose-600 dark:text-rose-400 mt-1"></p>
+                        <p id="shadowing-meaning" class="text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-300 mt-1"></p>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-center gap-2.5">
+                    <button type="button" onclick="stepShadowing(-1)" class="w-11 h-11 rounded-2xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center">
+                        <i class="fa-solid fa-backward-step"></i>
+                    </button>
+
+                    <button type="button" id="shadowing-play-btn" onclick="toggleShadowingLoop()" class="px-6 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs sm:text-sm shadow-lg shadow-indigo-500/25 flex items-center gap-2">
+                        <i id="shadowing-play-icon" class="fa-solid fa-play"></i>
+                        <span id="shadowing-play-label">Bắt đầu chạy tự động</span>
+                    </button>
+
+                    <button type="button" onclick="stepShadowing(1)" class="w-11 h-11 rounded-2xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center">
+                        <i class="fa-solid fa-forward-step"></i>
+                    </button>
+                </div>
             </div>
         </section>
     </main>
@@ -527,26 +768,27 @@
                     </div>
                     <div>
                         <label class="block text-xs font-semibold mb-1">Loại thẻ</label>
-                        <select id="card-type-select" class="w-full px-2.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium">
+                        <select id="card-type-select" onchange="updateAddCardModalLabels()" class="w-full px-2.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium">
                             <option value="Từ vựng">Từ vựng</option>
                             <option value="Câu giao tiếp">Câu giao tiếp</option>
+                            <option value="Hội thoại phản xạ">Hội thoại phản xạ (Hỏi - Đáp)</option>
                         </select>
                     </div>
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold mb-1">Chữ Hán *</label>
+                    <label id="lbl-card-hanzi" class="block text-xs font-semibold mb-1">Chữ Hán *</label>
                     <input type="text" id="card-hanzi-input" placeholder="Ví dụ: 多少钱" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-chinese">
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold mb-1">Pinyin *</label>
+                    <label id="lbl-card-pinyin" class="block text-xs font-semibold mb-1">Pinyin *</label>
                     <input type="text" id="card-pinyin-input" placeholder="Ví dụ: duōshao qián" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm">
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold mb-1">Nghĩa tiếng Việt *</label>
+                    <label id="lbl-card-meaning" class="block text-xs font-semibold mb-1">Nghĩa tiếng Việt *</label>
                     <input type="text" id="card-meaning-input" placeholder="Ví dụ: Bao nhiêu tiền?" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm">
                 </div>
                 <div class="pt-2 border-t border-slate-100 dark:border-slate-800">
-                    <label class="block text-xs font-semibold text-slate-500 mb-1">Câu ví dụ (Không bắt buộc)</label>
+                    <label id="lbl-card-example" class="block text-xs font-semibold text-slate-500 mb-1">Câu ví dụ (Không bắt buộc)</label>
                     <input type="text" id="card-ex-hanzi-input" placeholder="Câu ví dụ chữ Hán" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-chinese mb-2">
                     <input type="text" id="card-ex-pinyin-input" placeholder="Pinyin câu ví dụ" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs mb-2">
                     <input type="text" id="card-ex-meaning-input" placeholder="Nghĩa tiếng Việt câu ví dụ" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs">
@@ -587,7 +829,7 @@
         let cards = [];
         let currentTopicId = null;
         let currentIndex = 0;
-        let cardStage = 'front'; // 'front' (Mặt 1), 'back' (Mặt 2), 'writing' (Mặt 3)
+        let cardStage = 'front'; // 'front' (Mặt 1), 'back' (Mặt 2), 'writing' (Mặt 3), 'blind-writing' (Mặt 4)
         let isFlipped = false;
         let studyMode = 'vi-to-zh';
         let typeFilter = 'all';
@@ -595,14 +837,30 @@
         let exampleCompleted = false;
         let writingRequired = false;
         let writingCompleted = true;
+        let blindWritingCompleted = true;
         let writingChars = [];
         let writingCharIndex = 0;
+        let blindCharIndex = 0;
         let hanziWriterInstance = null;
+        let blindWriterInstance = null;
         let currentGuideStroke = 0;
         let activeWritingSessionId = 0;
+        let activeBlindSessionId = 0;
+        let blindStrokeStats = { totalStrokes: 0, correctStrokes: 0, totalMistakes: 0, strokeMistakeMap: {} };
         let pinnedTopicIds = JSON.parse(localStorage.getItem('hanngu_pinned_topics') || '[]');
         let topicProgressMap = JSON.parse(localStorage.getItem('hanngu_progress_by_topic') || '{}');
         let pendingDeleteAction = null;
+
+        // Trạng thái khu vực Nghe & Bật Phản Xạ (Zero-latency client-side)
+        let activeAppTab = 'flashcard'; // 'flashcard' | 'listening'
+        let listeningMode = 'dialogue'; // 'dialogue' | 'shadowing'
+        let listeningRate = 1.0;
+        let dialogueIndex = 0;
+        let dialogueSubtitleShown = false;
+        let reflexCountdownTimer = null;
+        let shadowingIndex = 0;
+        let shadowingRunning = false;
+        let shadowingSessionId = 0;
 
         let recognition = null;
         let isRecording = false;
@@ -623,7 +881,10 @@
             { id: 'c-3', topic_id: 'local-1', card_type: 'Câu giao tiếp', hanzi: '你好，很高兴认识你', pinyin: 'nǐ hǎo, hěn gāoxìng rènshi nǐ', meaning: 'Xin chào, rất vui được làm quen với bạn', ex_hanzi: '初次见面，你好，很高兴认识你！', ex_pinyin: 'Chūcì jiànmiàn, nǐ hǎo, hěn gāoxìng rènshi nǐ!', ex_meaning: 'Lần đầu gặp mặt, xin chào, rất vui được quen bạn!' },
             { id: 'c-4', topic_id: 'local-1', card_type: 'Từ vựng', hanzi: '对不起', pinyin: 'duìbuqǐ', meaning: 'Xin lỗi', ex_hanzi: '对不起，我来晚了。', ex_pinyin: 'Duìbuqǐ, wǒ lái wǎn le.', ex_meaning: 'Xin lỗi, tôi đến muộn rồi.' },
             { id: 'c-5', topic_id: 'local-2', card_type: 'Câu giao tiếp', hanzi: '你叫什么名字', pinyin: 'nǐ jiào shénme míngzi', meaning: 'Bạn tên là gì?', ex_hanzi: '你好，请问你叫什么名字？', ex_pinyin: 'Nǐ hǎo, qǐngwèn nǐ jiào shénme míngzi?', ex_meaning: 'Xin chào, xin hỏi bạn tên là gì?' },
-            { id: 'c-6', topic_id: 'local-2', card_type: 'Câu giao tiếp', hanzi: '我听不懂', pinyin: 'wǒ tīng bù dǒng', meaning: 'Tôi nghe không hiểu', ex_hanzi: '不好意思，我听不懂，请再说一遍。', ex_pinyin: 'Bù hǎoyìsi, wǒ tīng bù dǒng, qǐng zài shuō yí biàn.', ex_meaning: 'Ngại quá, tôi nghe không hiểu, xin hãy nói lại một lần nữa.' }
+            { id: 'c-6', topic_id: 'local-2', card_type: 'Câu giao tiếp', hanzi: '我听不懂', pinyin: 'wǒ tīng bù dǒng', meaning: 'Tôi nghe không hiểu', ex_hanzi: '不好意思，我听不懂，请再说一遍。', ex_pinyin: 'Bù hǎoyìsi, wǒ tīng bù dǒng, qǐng zài shuō yí biàn.', ex_meaning: 'Ngại quá, tôi nghe không hiểu, xin hãy nói lại một lần nữa.' },
+            { id: 'c-7', topic_id: 'local-1', card_type: 'Hội thoại phản xạ', hanzi: '你好，请问你叫什么名字？', pinyin: 'Nǐ hǎo, qǐngwèn nǐ jiào shénme míngzi?', meaning: 'Trả lời: Rất vui được quen bạn, tôi họ Vương', ex_hanzi: '你好，很高兴认识你，我姓王', ex_pinyin: 'Nǐ hǎo, hěn gāoxìng rènshi nǐ, wǒ xìng Wáng', ex_meaning: 'Xin chào, rất vui được quen bạn, tôi họ Vương' },
+            { id: 'c-8', topic_id: 'local-2', card_type: 'Hội thoại phản xạ', hanzi: '这件衣服多少钱？', pinyin: 'Zhè jiàn yīfu duōshao qián?', meaning: 'Phản xạ: Đắt quá rồi, rẻ hơn một chút đi', ex_hanzi: '太贵了，便宜一点吧', ex_pinyin: 'Tài guì le, piányi yìdiǎn ba', ex_meaning: 'Đắt quá rồi, rẻ hơn một chút đi' },
+            { id: 'c-9', topic_id: 'local-2', card_type: 'Hội thoại phản xạ', hanzi: '你周末喜欢做什么？', pinyin: 'Nǐ zhōumò xǐhuan zuò shénme?', meaning: 'Phản xạ: Tôi thích ở nhà xem phim hoặc đi dạo', ex_hanzi: '我喜欢在家看电影或者去逛街', ex_pinyin: 'Wǒ xǐhuan zài jiā kàn diànyǐng huòzhě qù guàngjiē', ex_meaning: 'Tôi thích ở nhà xem phim hoặc đi dạo phố' }
         ];
 
         window.addEventListener('DOMContentLoaded', () => {
@@ -920,12 +1181,17 @@
                         currentTopicId = topic.id;
                         const savedIdx = topicProgressMap[String(currentTopicId)];
                         currentIndex = (typeof savedIdx === 'number' && savedIdx >= 0) ? savedIdx : 0;
+                        dialogueIndex = 0;
+                        shadowingIndex = 0;
+                        stopShadowingLoop();
+                        clearReflexTimer();
                         cardStage = 'front';
                         isFlipped = false;
                         saveTopicProgress();
                         toggleTopicMenu(false);
                         renderTopics();
                         renderCard();
+                        if (activeAppTab === 'listening') renderListeningView();
                     };
 
                     row.innerHTML = `
@@ -1065,9 +1331,15 @@
         function setTypeFilter(type) {
             typeFilter = type;
             currentIndex = 0;
-            ['all', 'Từ vựng', 'Câu giao tiếp'].forEach(t => {
-                const elId = t === 'all' ? 'filter-all' : (t === 'Từ vựng' ? 'filter-word' : 'filter-sentence');
+            const filterMap = {
+                'all': 'filter-all',
+                'Từ vựng': 'filter-word',
+                'Câu giao tiếp': 'filter-sentence',
+                'Hội thoại phản xạ': 'filter-dialogue'
+            };
+            Object.entries(filterMap).forEach(([t, elId]) => {
                 const el = document.getElementById(elId);
+                if (!el) return;
                 if (t === type) {
                     el.className = 'px-2 py-1 rounded-lg text-[11px] sm:text-xs font-medium bg-slate-800 text-white dark:bg-slate-200 dark:text-slate-900';
                 } else {
@@ -1139,8 +1411,8 @@
                         if (statusEl) statusEl.textContent = `Chuẩn xác! Chuyển sang chữ "${writingChars[idx + 1]}"...`;
                         setTimeout(() => loadWritingChar(idx + 1), 280);
                     } else {
-                        if (statusEl) statusEl.textContent = '🎉 Hoàn thành luyện viết! Đã mở khóa thẻ tiếp theo.';
-                        unlockWritingChallenge();
+                        if (statusEl) statusEl.textContent = '🎉 Xong Mặt 3! Đang chuyển sang Mặt 4 tự viết không gợi ý...';
+                        unlockWritingChallenge(true);
                     }
                 }
             });
@@ -1195,6 +1467,136 @@
             startQuizForCurrentChar(idx, sessionId);
         }
 
+        function renderBlindCharTabs() {
+            const tabsEl = document.getElementById('blind-char-tabs');
+            const progressEl = document.getElementById('blind-char-progress');
+            if (!tabsEl) return;
+            if (progressEl) progressEl.textContent = `${blindCharIndex + 1}/${writingChars.length}`;
+            tabsEl.innerHTML = '';
+
+            writingChars.forEach((ch, idx) => {
+                const isDone = idx < blindCharIndex || blindWritingCompleted;
+                const isCurrent = idx === blindCharIndex && !blindWritingCompleted;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.onclick = () => loadBlindWritingChar(idx);
+                btn.className = `w-8 h-8 rounded-lg font-chinese font-bold text-base border transition-all flex items-center justify-center ${
+                    isCurrent
+                        ? 'bg-purple-600 text-white border-purple-600 shadow-sm scale-105'
+                        : isDone
+                            ? 'bg-emerald-100 text-emerald-700 border-emerald-300 dark:bg-emerald-950/70 dark:text-emerald-300 dark:border-emerald-700'
+                            : 'bg-white dark:bg-slate-800 text-slate-400 dark:text-slate-500 border-slate-200 dark:border-slate-700'
+                }`;
+                // Giữ bí mật chữ đang cần tự viết ở Mặt 4 để kiểm tra trí nhớ thực sự
+                btn.textContent = isDone ? ch : `?`;
+                btn.title = isDone ? `Chữ thứ ${idx + 1}: ${ch}` : `Chữ thứ ${idx + 1} (Tự viết không gợi ý)`;
+                tabsEl.appendChild(btn);
+            });
+        }
+
+        function updateBlindAnalysisUI(type, message) {
+            const box = document.getElementById('blind-analysis-box');
+            if (!box) return;
+            box.className = 'mt-1.5 px-3 py-1 rounded-xl text-[11px] sm:text-xs font-semibold text-center max-w-full transition-colors ';
+            if (type === 'success') {
+                box.className += 'text-emerald-700 dark:text-emerald-300 bg-emerald-100/80 dark:bg-emerald-950/70';
+            } else if (type === 'error') {
+                box.className += 'text-rose-700 dark:text-rose-300 bg-rose-100/80 dark:bg-rose-950/70';
+            } else {
+                box.className += 'text-purple-700 dark:text-purple-300 bg-purple-100/70 dark:bg-purple-950/60';
+            }
+            box.innerHTML = message;
+        }
+
+        function loadBlindWritingChar(idx) {
+            blindCharIndex = idx;
+            activeBlindSessionId++;
+            const sessionId = activeBlindSessionId;
+            blindStrokeStats = { totalStrokes: 0, correctStrokes: 0, totalMistakes: 0, strokeMistakeMap: {} };
+
+            renderBlindCharTabs();
+            const targetEl = document.getElementById('hanzi-blind-target');
+            if (!targetEl) return;
+            targetEl.innerHTML = '';
+
+            if (typeof window.HanziWriter === 'undefined') {
+                updateBlindAnalysisUI('error', 'Không tải được khung tự viết, bấm "Bỏ qua" để tiếp tục.');
+                return;
+            }
+
+            const charToWrite = writingChars[idx];
+            if (!charToWrite) return;
+
+            const size = window.innerWidth < 640 ? 190 : 210;
+            updateBlindAnalysisUI('info', `Chữ thứ ${idx + 1}/${writingChars.length}: Đặt bút viết nét 1 (Hệ thống tự phân tích đúng/sai)`);
+
+            // Mặt 4: Ẩn hoàn toàn nét mờ (showOutline: false) & không tự động gợi ý (showHintAfterMisses: false)
+            blindWriterInstance = window.HanziWriter.create('hanzi-blind-target', charToWrite, {
+                width: size,
+                height: size,
+                padding: 12,
+                renderer: 'canvas',
+                showOutline: false,
+                showCharacter: false,
+                strokeColor: '#7e22ce',
+                drawingColor: '#7e22ce',
+                drawingWidth: 28,
+                drawingFadeDuration: 80,
+                strokeFadeDuration: 80,
+                leniency: 1.35,
+                showHintAfterMisses: false
+            });
+
+            blindWriterInstance.quiz({
+                onCorrectStroke: function (strokeData) {
+                    if (sessionId !== activeBlindSessionId) return;
+                    const strokeOrder = strokeData.strokeNum + 1;
+                    blindStrokeStats.correctStrokes++;
+                    blindStrokeStats.totalStrokes = strokeOrder + strokeData.strokesRemaining;
+                    const mistakesOnThisStroke = blindStrokeStats.strokeMistakeMap[strokeOrder] || 0;
+
+                    if (strokeData.strokesRemaining > 0) {
+                        const note = mistakesOnThisStroke > 0
+                            ? `✔ Đúng nét ${strokeOrder} (đã sửa ${mistakesOnThisStroke} lần) • Viết tiếp nét ${strokeOrder + 1}`
+                            : `✔ Nét ${strokeOrder} chuẩn xác! • Viết tiếp nét ${strokeOrder + 1}`;
+                        updateBlindAnalysisUI('success', note);
+                    }
+                },
+                onMistake: function (strokeData) {
+                    if (sessionId !== activeBlindSessionId) return;
+                    playBeep(false);
+                    const expectedStrokeOrder = strokeData.strokeNum + 1;
+                    blindStrokeStats.totalMistakes++;
+                    blindStrokeStats.strokeMistakeMap[expectedStrokeOrder] = (blindStrokeStats.strokeMistakeMap[expectedStrokeOrder] || 0) + 1;
+                    const attemptCount = blindStrokeStats.strokeMistakeMap[expectedStrokeOrder];
+
+                    updateBlindAnalysisUI(
+                        'error',
+                        `❌ Sai nét thứ <b>${expectedStrokeOrder}</b> (lần ${attemptCount}) — Sai hình dáng hoặc thứ tự nét. Quên bấm <b>Mặt 3</b> để xem lại!`
+                    );
+                },
+                onComplete: function (summaryData) {
+                    if (sessionId !== activeBlindSessionId) return;
+                    playBeep(true);
+                    const mistakes = summaryData ? summaryData.totalMistakes : blindStrokeStats.totalMistakes;
+                    const total = blindStrokeStats.totalStrokes || 1;
+                    const accuracy = Math.max(0, Math.round((total / (total + mistakes)) * 100));
+
+                    const resultBadge = mistakes === 0
+                        ? `🎯 Hoàn hảo 100%! Đúng trọn vẹn ${total}/${total} nét ngay lần đầu!`
+                        : `✅ Đạt ${accuracy}% (${total} nét đúng, ${mistakes} lần nhầm nét)`;
+
+                    if (idx + 1 < writingChars.length) {
+                        updateBlindAnalysisUI('success', `${resultBadge} → Chuyển chữ thứ ${idx + 2}...`);
+                        setTimeout(() => loadBlindWritingChar(idx + 1), 650);
+                    } else {
+                        updateBlindAnalysisUI('success', `🎉 ${resultBadge} • Đã mở khóa thẻ tiếp!`);
+                        unlockBlindWritingChallenge();
+                    }
+                }
+            });
+        }
+
         function renderCard() {
             const topicCards = cards.filter(c => String(c.topic_id) === String(currentTopicId));
             document.getElementById('total-count').textContent = topicCards.length;
@@ -1226,8 +1628,10 @@
             isFlipped = false;
             const inner = document.getElementById('flashcard-inner');
             const writingFace = document.getElementById('card-writing');
+            const blindFace = document.getElementById('card-blind-writing');
             inner.classList.remove('rotate-y-180');
             if (writingFace) writingFace.classList.add('hidden');
+            if (blindFace) blindFace.classList.add('hidden');
 
             hideSpeechFeedback();
             hideExSpeechFeedback();
@@ -1239,11 +1643,17 @@
             writingChars = isVocabCard ? extractChineseChars(card.hanzi) : [];
             writingRequired = isVocabCard && writingChars.length > 0;
             writingCompleted = !writingRequired;
+            blindWritingCompleted = !writingRequired;
             writingCharIndex = 0;
+            blindCharIndex = 0;
 
             const goWritingBtn = document.getElementById('go-writing-face-btn');
+            const goBlindBtn = document.getElementById('go-blind-face-btn');
             if (goWritingBtn) {
                 writingRequired ? goWritingBtn.classList.remove('hidden') : goWritingBtn.classList.add('hidden');
+            }
+            if (goBlindBtn) {
+                writingRequired ? goBlindBtn.classList.remove('hidden') : goBlindBtn.classList.add('hidden');
             }
 
             const exBox = document.getElementById('back-example-box');
@@ -1297,8 +1707,12 @@
             if (writingRequired) {
                 document.getElementById('writing-word-pinyin').textContent = showPinyin ? card.pinyin : '';
                 document.getElementById('writing-word-meaning').textContent = card.meaning;
+                document.getElementById('blind-word-pinyin').textContent = showPinyin ? card.pinyin : '';
+                document.getElementById('blind-word-meaning').textContent = card.meaning;
                 const skipWriteBtn = document.getElementById('skip-writing-btn');
+                const skipBlindBtn = document.getElementById('skip-blind-btn');
                 if (skipWriteBtn) skipWriteBtn.classList.remove('hidden');
+                if (skipBlindBtn) skipBlindBtn.classList.remove('hidden');
             }
 
             updateNextButtonLockState();
@@ -1307,28 +1721,41 @@
         function flipToStage(stage) {
             const inner = document.getElementById('flashcard-inner');
             const writingFace = document.getElementById('card-writing');
-            if (!inner || !writingFace) return;
+            const blindFace = document.getElementById('card-blind-writing');
+            if (!inner || !writingFace || !blindFace) return;
 
             cardStage = stage;
             if (stage === 'front') {
                 isFlipped = false;
                 writingFace.classList.add('hidden');
+                blindFace.classList.add('hidden');
                 inner.classList.remove('rotate-y-180');
             } else if (stage === 'back') {
                 isFlipped = true;
                 writingFace.classList.add('hidden');
+                blindFace.classList.add('hidden');
                 inner.classList.add('rotate-y-180');
                 if (!exampleCompleted && currentCard() && currentCard().ex_hanzi) {
                     setTimeout(() => speakChinese(currentCard().ex_hanzi, 0.9), 280);
                 } else if (exampleCompleted && writingRequired && !writingCompleted) {
                     setTimeout(() => flipToStage('writing'), 320);
+                } else if (exampleCompleted && writingRequired && writingCompleted && !blindWritingCompleted) {
+                    setTimeout(() => flipToStage('blind-writing'), 320);
                 }
             } else if (stage === 'writing') {
                 if (!writingRequired) return;
                 isFlipped = true;
                 inner.classList.remove('rotate-y-180');
+                blindFace.classList.add('hidden');
                 writingFace.classList.remove('hidden');
                 loadWritingChar(writingCharIndex);
+            } else if (stage === 'blind-writing') {
+                if (!writingRequired) return;
+                isFlipped = true;
+                inner.classList.remove('rotate-y-180');
+                writingFace.classList.add('hidden');
+                blindFace.classList.remove('hidden');
+                loadBlindWritingChar(blindCharIndex);
             }
             updateNextButtonLockState();
         }
@@ -1347,7 +1774,12 @@
             } else if (writingRequired && !writingCompleted) {
                 nextBtn.disabled = true;
                 lockIcon.classList.remove('hidden');
-                lockHint.innerHTML = '<i class="fa-solid fa-pen-nib mr-1"></i>Hoàn thành luyện viết chữ Hán ở Mặt 3 để mở khóa thẻ tiếp theo!';
+                lockHint.innerHTML = '<i class="fa-solid fa-pen-nib mr-1"></i>Tập tô chữ Hán ở Mặt 3 để sang bước tự viết Mặt 4!';
+                lockHint.classList.remove('hidden');
+            } else if (writingRequired && !blindWritingCompleted) {
+                nextBtn.disabled = true;
+                lockIcon.classList.remove('hidden');
+                lockHint.innerHTML = '<i class="fa-solid fa-brain mr-1"></i>Tự viết không gợi ý ở Mặt 4 để mở khóa thẻ tiếp theo!';
                 lockHint.classList.remove('hidden');
             } else {
                 nextBtn.disabled = false;
@@ -1373,12 +1805,25 @@
             }
         }
 
-        function unlockWritingChallenge() {
+        function unlockWritingChallenge(autoAdvanceToBlind = false) {
             writingCompleted = true;
             activeWritingSessionId++;
             const skipWriteBtn = document.getElementById('skip-writing-btn');
             if (skipWriteBtn) skipWriteBtn.classList.add('hidden');
             renderWritingCharTabs();
+            updateNextButtonLockState();
+
+            if (!blindWritingCompleted) {
+                setTimeout(() => flipToStage('blind-writing'), autoAdvanceToBlind ? 450 : 120);
+            }
+        }
+
+        function unlockBlindWritingChallenge() {
+            blindWritingCompleted = true;
+            activeBlindSessionId++;
+            const skipBlindBtn = document.getElementById('skip-blind-btn');
+            if (skipBlindBtn) skipBlindBtn.classList.add('hidden');
+            renderBlindCharTabs();
             updateNextButtonLockState();
         }
 
@@ -1391,12 +1836,12 @@
         }
 
         function handleCardClick(e) {
-            if (e.target.closest('button') || cardStage === 'writing') return;
+            if (e.target.closest('button') || cardStage === 'writing' || cardStage === 'blind-writing') return;
             flipCard();
         }
 
         function nextCard() {
-            if (!exampleCompleted || (writingRequired && !writingCompleted)) {
+            if (!exampleCompleted || (writingRequired && (!writingCompleted || !blindWritingCompleted))) {
                 triggerCardShake();
                 return;
             }
@@ -1490,6 +1935,12 @@
                     const btn = document.getElementById('ex-mic-btn');
                     btn.classList.add('recording-pulse', 'bg-red-600');
                     document.getElementById('ex-mic-label').textContent = 'Đang nghe...';
+                } else if (recordingTarget === 'dialogue') {
+                    const btn = document.getElementById('dialogue-mic-btn');
+                    if (btn) {
+                        btn.classList.add('recording-pulse', 'bg-red-600');
+                        document.getElementById('dialogue-mic-label').textContent = 'Đang nghe phản xạ...';
+                    }
                 } else {
                     const btn = document.getElementById('mic-btn');
                     btn.classList.add('recording-pulse', 'bg-red-600');
@@ -1501,6 +1952,7 @@
                 isRecording = false;
                 const mainBtn = document.getElementById('mic-btn');
                 const exBtn = document.getElementById('ex-mic-btn');
+                const dlgBtn = document.getElementById('dialogue-mic-btn');
                 if (mainBtn) {
                     mainBtn.classList.remove('recording-pulse', 'bg-red-600');
                     document.getElementById('mic-label').textContent = 'Đọc tiếng Trung';
@@ -1508,6 +1960,10 @@
                 if (exBtn) {
                     exBtn.classList.remove('recording-pulse', 'bg-red-600');
                     document.getElementById('ex-mic-label').textContent = 'Đọc câu ví dụ';
+                }
+                if (dlgBtn) {
+                    dlgBtn.classList.remove('recording-pulse', 'bg-red-600');
+                    document.getElementById('dialogue-mic-label').textContent = 'Bấm trả lời ngay';
                 }
 
                 if (lastInterimTranscripts.length > 0) {
@@ -1655,6 +2111,11 @@
         }
 
         function evaluateSpokenChinese(transcripts) {
+            if (recordingTarget === 'dialogue') {
+                evaluateDialogueResponse(transcripts);
+                return;
+            }
+
             const card = currentCard();
             if (!card) return;
 
@@ -1773,7 +2234,27 @@
 
         function openAddCardModal() {
             renderTopics();
+            updateAddCardModalLabels();
             openModal('add-card-modal');
+        }
+
+        function openAddDialogueModal() {
+            renderTopics();
+            document.getElementById('card-type-select').value = 'Hội thoại phản xạ';
+            updateAddCardModalLabels();
+            openModal('add-card-modal');
+        }
+
+        function updateAddCardModalLabels() {
+            const type = document.getElementById('card-type-select').value;
+            const isDialogue = type === 'Hội thoại phản xạ';
+            document.getElementById('lbl-card-hanzi').textContent = isDialogue ? 'Câu đối phương hỏi (Chữ Hán) *' : 'Chữ Hán *';
+            document.getElementById('card-hanzi-input').placeholder = isDialogue ? 'Ví dụ: 这件衣服多少钱？' : 'Ví dụ: 多少钱';
+            document.getElementById('lbl-card-pinyin').textContent = isDialogue ? 'Pinyin câu hỏi *' : 'Pinyin *';
+            document.getElementById('lbl-card-meaning').textContent = isDialogue ? 'Gợi ý ý bạn cần trả lời (Tiếng Việt) *' : 'Nghĩa tiếng Việt *';
+            document.getElementById('card-meaning-input').placeholder = isDialogue ? 'Ví dụ: Phản xạ: Đắt quá rồi, rẻ chút đi' : 'Ví dụ: Bao nhiêu tiền?';
+            document.getElementById('lbl-card-example').textContent = isDialogue ? 'Câu đáp mẫu bạn cần bật miệng nói (Chữ Hán / Pinyin / Nghĩa)' : 'Câu ví dụ (Không bắt buộc)';
+            document.getElementById('card-ex-hanzi-input').placeholder = isDialogue ? 'Câu trả lời mẫu: 太贵了，便宜一点吧' : 'Câu ví dụ chữ Hán';
         }
 
         async function saveNewCard() {
@@ -1811,6 +2292,445 @@
             closeModal('add-card-modal');
             renderTopics();
             renderCard();
+            if (activeAppTab === 'listening') renderListeningView();
+        }
+
+        // ==================== LOGIC KHU VỰC NGHE & BẬT PHẢN XẠ (KHÔNG GỌI API AI) ====================
+        function switchAppTab(tab) {
+            activeAppTab = tab;
+            stopShadowingLoop();
+            clearReflexTimer();
+            if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+            if (isRecording && recognition) {
+                try { recognition.stop(); } catch (_) {}
+            }
+
+            const tabFlash = document.getElementById('app-tab-flashcard');
+            const tabListen = document.getElementById('app-tab-listening');
+            const wsFlash = document.getElementById('flashcard-workspace');
+            const wsListen = document.getElementById('listening-workspace');
+
+            if (tab === 'listening') {
+                tabListen.className = 'px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-all bg-white dark:bg-slate-900 text-rose-600 dark:text-rose-400 shadow-sm flex items-center gap-1.5';
+                tabFlash.className = 'px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900 flex items-center gap-1.5';
+                wsFlash.classList.add('hidden');
+                wsListen.classList.remove('hidden');
+                renderListeningView();
+            } else {
+                tabFlash.className = 'px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-all bg-white dark:bg-slate-900 text-rose-600 dark:text-rose-400 shadow-sm flex items-center gap-1.5';
+                tabListen.className = 'px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900 flex items-center gap-1.5';
+                wsListen.classList.add('hidden');
+                wsFlash.classList.remove('hidden');
+                renderCard();
+            }
+        }
+
+        function setListeningMode(mode) {
+            listeningMode = mode;
+            stopShadowingLoop();
+            clearReflexTimer();
+            if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+
+            const btnDlg = document.getElementById('listen-mode-dialogue');
+            const btnShd = document.getElementById('listen-mode-shadowing');
+            const panelDlg = document.getElementById('dialogue-panel');
+            const panelShd = document.getElementById('shadowing-panel');
+
+            if (mode === 'dialogue') {
+                btnDlg.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-rose-600 text-white shadow-sm flex items-center justify-center gap-1.5';
+                btnShd.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900 flex items-center justify-center gap-1.5';
+                panelShd.classList.add('hidden');
+                panelDlg.classList.remove('hidden');
+            } else {
+                btnShd.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-rose-600 text-white shadow-sm flex items-center justify-center gap-1.5';
+                btnDlg.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900 flex items-center justify-center gap-1.5';
+                panelDlg.classList.add('hidden');
+                panelShd.classList.remove('hidden');
+            }
+            renderListeningView();
+        }
+
+        function setListeningRate(rate) {
+            listeningRate = rate;
+            [0.8, 1.0, 1.2].forEach(r => {
+                const btn = document.getElementById(`rate-btn-${r}`);
+                if (!btn) return;
+                if (r === rate) {
+                    btn.className = 'px-2 py-0.5 rounded-lg bg-rose-600 text-white shadow-sm';
+                } else {
+                    btn.className = 'px-2 py-0.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700';
+                }
+            });
+        }
+
+        function getDialogueItems() {
+            const topicCards = cards.filter(c => String(c.topic_id) === String(currentTopicId));
+            const explicitDialogues = topicCards
+                .filter(c => c.card_type === 'Hội thoại phản xạ' && c.hanzi && c.ex_hanzi)
+                .map(c => ({
+                    q_hanzi: c.hanzi,
+                    q_pinyin: c.pinyin,
+                    q_meaning: '',
+                    hint_vi: c.meaning,
+                    a_hanzi: c.ex_hanzi,
+                    a_pinyin: c.ex_pinyin,
+                    a_meaning: c.ex_meaning
+                }));
+
+            if (explicitDialogues.length > 0) return explicitDialogues;
+
+            // Tự động chuyển đổi các thẻ có câu ví dụ trong chủ đề thành tình huống nghe & phản xạ
+            const derived = topicCards
+                .filter(c => c.ex_hanzi && c.ex_hanzi.trim())
+                .map(c => ({
+                    q_hanzi: c.ex_hanzi,
+                    q_pinyin: c.ex_pinyin || '',
+                    q_meaning: c.ex_meaning || '',
+                    hint_vi: `Nghe câu tình huống và bật lại cụm từ: "${c.meaning}"`,
+                    a_hanzi: c.hanzi,
+                    a_pinyin: c.pinyin || '',
+                    a_meaning: c.meaning
+                }));
+
+            if (derived.length > 0) return derived;
+
+            return topicCards.map(c => ({
+                q_hanzi: c.hanzi,
+                q_pinyin: c.pinyin || '',
+                q_meaning: c.meaning,
+                hint_vi: `Nghe và lặp lại ngay: "${c.meaning}"`,
+                a_hanzi: c.hanzi,
+                a_pinyin: c.pinyin || '',
+                a_meaning: c.meaning
+            }));
+        }
+
+        function currentDialogueItem() {
+            const items = getDialogueItems();
+            if (!items.length) return null;
+            if (dialogueIndex >= items.length) dialogueIndex = 0;
+            if (dialogueIndex < 0) dialogueIndex = items.length - 1;
+            return items[dialogueIndex];
+        }
+
+        function getShadowingItems() {
+            const topicCards = cards.filter(c => String(c.topic_id) === String(currentTopicId));
+            const list = [];
+            topicCards.forEach(c => {
+                if (c.card_type === 'Hội thoại phản xạ') {
+                    list.push({ hanzi: c.hanzi, pinyin: c.pinyin, meaning: c.meaning });
+                    if (c.ex_hanzi) list.push({ hanzi: c.ex_hanzi, pinyin: c.ex_pinyin, meaning: c.ex_meaning });
+                } else {
+                    if (c.ex_hanzi) {
+                        list.push({ hanzi: c.ex_hanzi, pinyin: c.ex_pinyin, meaning: c.ex_meaning });
+                    } else {
+                        list.push({ hanzi: c.hanzi, pinyin: c.pinyin, meaning: c.meaning });
+                    }
+                }
+            });
+            return list;
+        }
+
+        function renderListeningView() {
+            const blindListen = document.getElementById('blind-listen-toggle')?.checked;
+
+            if (listeningMode === 'dialogue') {
+                const items = getDialogueItems();
+                const item = currentDialogueItem();
+                document.getElementById('dialogue-counter').textContent = items.length ? `${dialogueIndex + 1} / ${items.length}` : '0 / 0';
+
+                if (!item) {
+                    document.getElementById('dialogue-hint-vi').textContent = 'Chủ đề này chưa có dữ liệu. Bấm "+ Thêm tình huống" ở góc trên để tạo!';
+                    return;
+                }
+
+                dialogueSubtitleShown = !blindListen;
+                updateDialogueSubtitleVisibility();
+
+                document.getElementById('dialogue-q-hanzi').textContent = item.q_hanzi;
+                document.getElementById('dialogue-q-pinyin').textContent = item.q_pinyin || '';
+                document.getElementById('dialogue-q-meaning').textContent = item.q_meaning || '';
+                document.getElementById('dialogue-hint-vi').textContent = item.hint_vi;
+
+                document.getElementById('dialogue-a-hanzi').textContent = item.a_hanzi;
+                document.getElementById('dialogue-a-pinyin').textContent = item.a_pinyin || '';
+                document.getElementById('dialogue-a-meaning').textContent = item.a_meaning || '';
+
+                document.getElementById('dialogue-sample-box').classList.add('hidden');
+                const fb = document.getElementById('dialogue-feedback');
+                if (fb) fb.classList.add('hidden');
+            } else {
+                const items = getShadowingItems();
+                if (shadowingIndex >= items.length) shadowingIndex = 0;
+                if (shadowingIndex < 0) shadowingIndex = Math.max(0, items.length - 1);
+                document.getElementById('shadowing-counter').textContent = items.length ? `${shadowingIndex + 1} / ${items.length}` : '0 / 0';
+
+                const cur = items[shadowingIndex];
+                if (cur) {
+                    document.getElementById('shadowing-hanzi').textContent = cur.hanzi;
+                    document.getElementById('shadowing-pinyin').textContent = cur.pinyin || '';
+                    document.getElementById('shadowing-meaning').textContent = cur.meaning || '';
+                }
+
+                const maskedView = document.getElementById('shadowing-masked-view');
+                const revealedView = document.getElementById('shadowing-revealed-view');
+                if (blindListen && !shadowingRunning) {
+                    maskedView.classList.remove('hidden');
+                    revealedView.classList.add('hidden');
+                } else if (!blindListen) {
+                    maskedView.classList.add('hidden');
+                    revealedView.classList.remove('hidden');
+                }
+            }
+        }
+
+        function updateDialogueSubtitleVisibility() {
+            const masked = document.getElementById('dialogue-prompt-masked');
+            const revealed = document.getElementById('dialogue-prompt-revealed');
+            const btn = document.getElementById('toggle-prompt-sub-btn');
+            if (!masked || !revealed || !btn) return;
+
+            if (dialogueSubtitleShown) {
+                masked.classList.add('hidden');
+                revealed.classList.remove('hidden');
+                btn.innerHTML = '<i class="fa-regular fa-eye-slash mr-1"></i> Ẩn chữ hỏi';
+            } else {
+                revealed.classList.add('hidden');
+                masked.classList.remove('hidden');
+                btn.innerHTML = '<i class="fa-regular fa-eye mr-1"></i> Hiện chữ hỏi';
+            }
+        }
+
+        function toggleDialogueSubtitle() {
+            dialogueSubtitleShown = !dialogueSubtitleShown;
+            updateDialogueSubtitleVisibility();
+        }
+
+        function clearReflexTimer() {
+            if (reflexCountdownTimer) {
+                clearInterval(reflexCountdownTimer);
+                reflexCountdownTimer = null;
+            }
+            const wrap = document.getElementById('reflex-timer-wrap');
+            if (wrap) wrap.classList.add('hidden');
+        }
+
+        function playDialoguePrompt(autoStartMic = false) {
+            const item = currentDialogueItem();
+            if (!item || !('speechSynthesis' in window)) return;
+
+            clearReflexTimer();
+            window.speechSynthesis.cancel();
+            if (isRecording && recognition) {
+                try { recognition.stop(); } catch (_) {}
+            }
+
+            const utterance = new SpeechSynthesisUtterance(item.q_hanzi);
+            utterance.lang = 'zh-CN';
+            utterance.rate = listeningRate;
+
+            utterance.onend = () => {
+                if (!autoStartMic || activeAppTab !== 'listening' || listeningMode !== 'dialogue') return;
+                // Đếm ngược 1.5 giây phản xạ rồi tự động bật Micro thu âm trả lời
+                const wrap = document.getElementById('reflex-timer-wrap');
+                const secEl = document.getElementById('reflex-countdown-sec');
+                const barEl = document.getElementById('reflex-progress-bar');
+                if (wrap) wrap.classList.remove('hidden');
+
+                let remainingMs = 1500;
+                const totalMs = 1500;
+                reflexCountdownTimer = setInterval(() => {
+                    remainingMs -= 100;
+                    if (secEl) secEl.textContent = `${Math.max(0, remainingMs / 1000).toFixed(1)}s`;
+                    if (barEl) barEl.style.width = `${Math.max(0, (remainingMs / totalMs) * 100)}%`;
+
+                    if (remainingMs <= 0) {
+                        clearReflexTimer();
+                        playBeep(true);
+                        toggleSpeechRecognition('dialogue');
+                    }
+                }, 100);
+            };
+
+            window.speechSynthesis.speak(utterance);
+        }
+
+        function revealDialogueSampleAnswer() {
+            const box = document.getElementById('dialogue-sample-box');
+            if (box) box.classList.remove('hidden');
+            const item = currentDialogueItem();
+            if (item) speakChinese(item.a_hanzi, listeningRate);
+        }
+
+        function evaluateDialogueResponse(transcripts) {
+            const item = currentDialogueItem();
+            if (!item) return;
+
+            let bestTranscript = transcripts[0];
+            let bestScore = 0;
+
+            for (const t of transcripts) {
+                const score = calculateChineseSimilarity(item.a_hanzi, t);
+                if (score > bestScore) {
+                    bestScore = score;
+                    bestTranscript = t;
+                }
+            }
+
+            const expClean = cleanChinesePunctuation(item.a_hanzi);
+            const passThreshold = expClean.length <= 2 ? 100 : 65;
+            const isCorrect = bestScore >= passThreshold;
+
+            const fb = document.getElementById('dialogue-feedback');
+            const sampleBox = document.getElementById('dialogue-sample-box');
+            if (sampleBox) sampleBox.classList.remove('hidden');
+
+            if (fb) {
+                fb.classList.remove('hidden', 'bg-emerald-100', 'text-emerald-800', 'bg-rose-100', 'text-rose-800');
+                if (isCorrect) {
+                    playBeep(true);
+                    fb.classList.add('bg-emerald-100', 'text-emerald-800', 'dark:bg-emerald-950/80', 'dark:text-emerald-300');
+                    fb.innerHTML = `⚡ Phản xạ chuẩn (${bestScore}%)! Bạn nói: "<b>${escapeHtml(bestTranscript)}</b>"`;
+                } else {
+                    playBeep(false);
+                    fb.classList.add('bg-rose-100', 'text-rose-800', 'dark:bg-rose-950/80', 'dark:text-rose-300');
+                    fb.innerHTML = `🔄 Khớp ${bestScore}% — Bạn nói: "<b>${escapeHtml(bestTranscript)}</b>". Nghe câu mẫu bên trên và thử lại!`;
+                }
+            }
+        }
+
+        function nextDialogue() {
+            clearReflexTimer();
+            const items = getDialogueItems();
+            if (!items.length) return;
+            dialogueIndex = (dialogueIndex + 1) % items.length;
+            renderListeningView();
+            playDialoguePrompt(true);
+        }
+
+        function prevDialogue() {
+            clearReflexTimer();
+            const items = getDialogueItems();
+            if (!items.length) return;
+            dialogueIndex = (dialogueIndex - 1 + items.length) % items.length;
+            renderListeningView();
+        }
+
+        // ==================== CHẾ ĐỘ TẮM NGHE & NHẠI NHANH (SHADOWING LOOP) ====================
+        function toggleShadowingLoop() {
+            if (shadowingRunning) {
+                stopShadowingLoop();
+            } else {
+                startShadowingLoop();
+            }
+        }
+
+        function stopShadowingLoop() {
+            shadowingRunning = false;
+            shadowingSessionId++;
+            if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+            const btn = document.getElementById('shadowing-play-btn');
+            const icon = document.getElementById('shadowing-play-icon');
+            const label = document.getElementById('shadowing-play-label');
+            const badge = document.getElementById('shadowing-stage-badge');
+            if (btn) btn.className = 'px-6 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs sm:text-sm shadow-lg shadow-indigo-500/25 flex items-center gap-2';
+            if (icon) icon.className = 'fa-solid fa-play';
+            if (label) label.textContent = 'Bắt đầu chạy tự động';
+            if (badge) badge.textContent = 'Đã tạm dừng';
+        }
+
+        function stepShadowing(delta) {
+            const items = getShadowingItems();
+            if (!items.length) return;
+            shadowingIndex = (shadowingIndex + delta + items.length) % items.length;
+            renderListeningView();
+            if (shadowingRunning) {
+                shadowingSessionId++;
+                runShadowingStep(shadowingSessionId);
+            }
+        }
+
+        function startShadowingLoop() {
+            const items = getShadowingItems();
+            if (!items.length) return;
+            shadowingRunning = true;
+            shadowingSessionId++;
+            const btn = document.getElementById('shadowing-play-btn');
+            const icon = document.getElementById('shadowing-play-icon');
+            const label = document.getElementById('shadowing-play-label');
+            if (btn) btn.className = 'px-6 py-3 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs sm:text-sm shadow-lg shadow-rose-500/25 flex items-center gap-2';
+            if (icon) icon.className = 'fa-solid fa-pause';
+            if (label) label.textContent = 'Tạm dừng';
+            runShadowingStep(shadowingSessionId);
+        }
+
+        function speakAsyncPromise(text, rate, sessionId) {
+            return new Promise((resolve) => {
+                if (!('speechSynthesis' in window) || sessionId !== shadowingSessionId) {
+                    resolve();
+                    return;
+                }
+                window.speechSynthesis.cancel();
+                const u = new SpeechSynthesisUtterance(text);
+                u.lang = 'zh-CN';
+                u.rate = rate;
+                u.onend = () => resolve();
+                u.onerror = () => resolve();
+                window.speechSynthesis.speak(u);
+            });
+        }
+
+        function waitAsyncPromise(ms, sessionId) {
+            return new Promise((resolve) => {
+                setTimeout(() => resolve(), ms);
+            });
+        }
+
+        async function runShadowingStep(sessionId) {
+            const items = getShadowingItems();
+            if (!items.length || !shadowingRunning || sessionId !== shadowingSessionId) return;
+
+            const cur = items[shadowingIndex];
+            const blindListen = document.getElementById('blind-listen-toggle')?.checked;
+            const badge = document.getElementById('shadowing-stage-badge');
+            const maskedView = document.getElementById('shadowing-masked-view');
+            const revealedView = document.getElementById('shadowing-revealed-view');
+
+            document.getElementById('shadowing-counter').textContent = `${shadowingIndex + 1} / ${items.length}`;
+            document.getElementById('shadowing-hanzi').textContent = cur.hanzi;
+            document.getElementById('shadowing-pinyin').textContent = cur.pinyin || '';
+            document.getElementById('shadowing-meaning').textContent = cur.meaning || '';
+
+            // Bước 1: Nghe lần 1 (ẩn chữ nếu đang bật Luyện tai)
+            if (blindListen) {
+                maskedView.classList.remove('hidden');
+                revealedView.classList.add('hidden');
+            } else {
+                maskedView.classList.add('hidden');
+                revealedView.classList.remove('hidden');
+            }
+            if (badge) badge.textContent = '🎧 Bước 1: Nghe bắt âm...';
+            await speakAsyncPromise(cur.hanzi, listeningRate, sessionId);
+            if (!shadowingRunning || sessionId !== shadowingSessionId) return;
+
+            // Bước 2: Nghỉ 2.2s cho bạn nhại lại
+            if (badge) badge.textContent = '🗣️ Bước 2: Đến lượt bạn nhại lại!';
+            await waitAsyncPromise(2200, sessionId);
+            if (!shadowingRunning || sessionId !== shadowingSessionId) return;
+
+            // Bước 3: Mở chữ đối chiếu & đọc lại lần 2 tốc độ tự nhiên
+            maskedView.classList.add('hidden');
+            revealedView.classList.remove('hidden');
+            if (badge) badge.textContent = '👀 Bước 3: Đối chiếu chữ & nghe lại';
+            await speakAsyncPromise(cur.hanzi, Math.min(1.3, listeningRate + 0.1), sessionId);
+            if (!shadowingRunning || sessionId !== shadowingSessionId) return;
+
+            await waitAsyncPromise(900, sessionId);
+            if (!shadowingRunning || sessionId !== shadowingSessionId) return;
+
+            // Chuyển sang câu tiếp theo
+            shadowingIndex = (shadowingIndex + 1) % items.length;
+            runShadowingStep(sessionId);
         }
 
         function downloadExcelTemplate() {
@@ -1879,7 +2799,9 @@
                     pendingExcelRows = rows.map(r => {
                         const topicName = String(r['Chủ đề'] || r['Topic'] || r['Chu de'] || 'Chủ đề chung').trim();
                         const rawType = String(r['Loại thẻ'] || r['Type'] || r['Loai the'] || 'Từ vựng').trim();
-                        const cardType = rawType.toLowerCase().includes('câu') ? 'Câu giao tiếp' : 'Từ vựng';
+                        const cardType = rawType.toLowerCase().includes('hội thoại')
+                            ? 'Hội thoại phản xạ'
+                            : (rawType.toLowerCase().includes('câu') ? 'Câu giao tiếp' : 'Từ vựng');
                         return {
                             topicTitle: topicName || 'Chủ đề chung',
                             card_type: cardType,
