@@ -211,7 +211,7 @@
             </div>
         </section>
 
-        <!-- Khu vực Thẻ Học 3 Mặt -->
+        <!-- Khu vực Thẻ Học 4 Mặt -->
         <section class="flex-1 flex flex-col items-center justify-center">
             <div id="empty-state" class="hidden w-full max-w-xl bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 text-center border border-slate-200 dark:border-slate-800 shadow-sm">
                 <div class="w-14 h-14 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center text-xl mx-auto mb-3">
@@ -531,7 +531,7 @@
                     <div id="reflex-timer-wrap" class="hidden w-full max-w-xs">
                         <div class="flex justify-between text-[11px] font-bold text-amber-600 dark:text-amber-400 mb-1">
                             <span>Chuẩn bị bật mic...</span>
-                            <span id="reflex-countdown-sec">2.0s</span>
+                            <span id="reflex-countdown-sec">1.5s</span>
                         </div>
                         <div class="w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
                             <div id="reflex-progress-bar" class="h-full bg-amber-500 transition-all duration-100" style="width: 100%"></div>
@@ -692,6 +692,9 @@
                         <span class="text-[11px] text-slate-400 mt-1">Tự động phân loại theo cột "Chủ đề" và lưu lên Supabase</span>
                     </label>
                 </div>
+
+                <!-- Thanh thông báo trạng thái đọc/nhập Excel trực quan -->
+                <div id="excel-status-banner" class="hidden rounded-xl px-3.5 py-2.5 text-xs font-semibold"></div>
 
                 <div id="excel-preview-section" class="hidden flex flex-col gap-2">
                     <div class="flex flex-wrap items-center justify-between gap-2">
@@ -861,6 +864,7 @@
         let shadowingIndex = 0;
         let shadowingRunning = false;
         let shadowingSessionId = 0;
+        let speakBufferTimer = null;
 
         let recognition = null;
         let isRecording = false;
@@ -889,10 +893,22 @@
 
         window.addEventListener('DOMContentLoaded', () => {
             initTheme();
+            warmupSpeechEngine();
             initSpeechRecognition();
             initSupabaseFromStorage();
             loadAllData();
         });
+
+        function warmupSpeechEngine() {
+            if (!('speechSynthesis' in window)) return;
+            try {
+                window.speechSynthesis.getVoices();
+                const silent = new SpeechSynthesisUtterance(' ');
+                silent.volume = 0;
+                silent.lang = 'zh-CN';
+                window.speechSynthesis.speak(silent);
+            } catch (_) {}
+        }
 
         function showToast() {
             // Đã tắt hoàn toàn thông báo nổi ở góc màn hình
@@ -913,6 +929,10 @@
         }
 
         function openModal(id) {
+            if (id === 'excel-modal') {
+                const statusEl = document.getElementById('excel-status-banner');
+                if (statusEl) statusEl.classList.add('hidden');
+            }
             document.getElementById(id).classList.remove('hidden');
         }
 
@@ -1443,7 +1463,6 @@
                 statusEl.textContent = `Đặt tay tô theo nét chữ "${charToWrite}"`;
             }
 
-            // Dùng renderer: 'canvas' + 1 lớp duy nhất để cảm ứng 60fps siêu mượt, không lag/đơ
             hanziWriterInstance = window.HanziWriter.create('hanzi-writer-target', charToWrite, {
                 width: size,
                 height: size,
@@ -1463,7 +1482,6 @@
                 showHintAfterMisses: 1
             });
 
-            // Mở khóa vẽ tay ngay lập tức không chờ animation để không bao giờ bị khựng tay
             startQuizForCurrentChar(idx, sessionId);
         }
 
@@ -1487,7 +1505,6 @@
                             ? 'bg-emerald-100 text-emerald-700 border-emerald-300 dark:bg-emerald-950/70 dark:text-emerald-300 dark:border-emerald-700'
                             : 'bg-white dark:bg-slate-800 text-slate-400 dark:text-slate-500 border-slate-200 dark:border-slate-700'
                 }`;
-                // Giữ bí mật chữ đang cần tự viết ở Mặt 4 để kiểm tra trí nhớ thực sự
                 btn.textContent = isDone ? ch : `?`;
                 btn.title = isDone ? `Chữ thứ ${idx + 1}: ${ch}` : `Chữ thứ ${idx + 1} (Tự viết không gợi ý)`;
                 tabsEl.appendChild(btn);
@@ -1530,7 +1547,6 @@
             const size = window.innerWidth < 640 ? 190 : 210;
             updateBlindAnalysisUI('info', `Chữ thứ ${idx + 1}/${writingChars.length}: Đặt bút viết nét 1 (Hệ thống tự phân tích đúng/sai)`);
 
-            // Mặt 4: Ẩn hoàn toàn nét mờ (showOutline: false) & không tự động gợi ý (showHintAfterMisses: false)
             blindWriterInstance = window.HanziWriter.create('hanzi-blind-target', charToWrite, {
                 width: size,
                 height: size,
@@ -1898,13 +1914,20 @@
             );
         }
 
+        // Bộ phát âm chuẩn có đệm 180ms chống mất âm đầu tiên khi chuyển từ Mic sang Loa
         function speakChinese(text, rate = 0.95) {
             if (!text || !('speechSynthesis' in window)) return;
+            if (speakBufferTimer) {
+                clearTimeout(speakBufferTimer);
+                speakBufferTimer = null;
+            }
             window.speechSynthesis.cancel();
-            const utterance = new SpeechSynthesisUtterance(text);
-            utterance.lang = 'zh-CN';
-            utterance.rate = rate;
-            window.speechSynthesis.speak(utterance);
+            speakBufferTimer = setTimeout(() => {
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.lang = 'zh-CN';
+                utterance.rate = rate;
+                window.speechSynthesis.speak(utterance);
+            }, 180);
         }
 
         function initSpeechRecognition() {
@@ -2013,6 +2036,10 @@
         function toggleSpeechRecognition(target = 'main') {
             recordingTarget = target;
             if (!recognition) return;
+            if (speakBufferTimer) {
+                clearTimeout(speakBufferTimer);
+                speakBufferTimer = null;
+            }
             if ('speechSynthesis' in window) window.speechSynthesis.cancel();
 
             if (isRecording) {
@@ -2379,7 +2406,6 @@
 
             if (explicitDialogues.length > 0) return explicitDialogues;
 
-            // Tự động chuyển đổi các thẻ có câu ví dụ trong chủ đề thành tình huống nghe & phản xạ
             const derived = topicCards
                 .filter(c => c.ex_hanzi && c.ex_hanzi.trim())
                 .map(c => ({
@@ -2520,39 +2546,45 @@
             if (!item || !('speechSynthesis' in window)) return;
 
             clearReflexTimer();
+            if (speakBufferTimer) {
+                clearTimeout(speakBufferTimer);
+                speakBufferTimer = null;
+            }
             window.speechSynthesis.cancel();
             if (isRecording && recognition) {
                 try { recognition.stop(); } catch (_) {}
             }
 
-            const utterance = new SpeechSynthesisUtterance(item.q_hanzi);
-            utterance.lang = 'zh-CN';
-            utterance.rate = listeningRate;
+            // Đệm 220ms mở kênh loa hoàn toàn trước khi đọc câu hỏi (sửa triệt để lỗi mất âm đầu tiên)
+            speakBufferTimer = setTimeout(() => {
+                const utterance = new SpeechSynthesisUtterance(item.q_hanzi);
+                utterance.lang = 'zh-CN';
+                utterance.rate = listeningRate;
 
-            utterance.onend = () => {
-                if (!autoStartMic || activeAppTab !== 'listening' || listeningMode !== 'dialogue') return;
-                // Đếm ngược 1.5 giây phản xạ rồi tự động bật Micro thu âm trả lời
-                const wrap = document.getElementById('reflex-timer-wrap');
-                const secEl = document.getElementById('reflex-countdown-sec');
-                const barEl = document.getElementById('reflex-progress-bar');
-                if (wrap) wrap.classList.remove('hidden');
+                utterance.onend = () => {
+                    if (!autoStartMic || activeAppTab !== 'listening' || listeningMode !== 'dialogue') return;
+                    const wrap = document.getElementById('reflex-timer-wrap');
+                    const secEl = document.getElementById('reflex-countdown-sec');
+                    const barEl = document.getElementById('reflex-progress-bar');
+                    if (wrap) wrap.classList.remove('hidden');
 
-                let remainingMs = 1500;
-                const totalMs = 1500;
-                reflexCountdownTimer = setInterval(() => {
-                    remainingMs -= 100;
-                    if (secEl) secEl.textContent = `${Math.max(0, remainingMs / 1000).toFixed(1)}s`;
-                    if (barEl) barEl.style.width = `${Math.max(0, (remainingMs / totalMs) * 100)}%`;
+                    let remainingMs = 1500;
+                    const totalMs = 1500;
+                    reflexCountdownTimer = setInterval(() => {
+                        remainingMs -= 100;
+                        if (secEl) secEl.textContent = `${Math.max(0, remainingMs / 1000).toFixed(1)}s`;
+                        if (barEl) barEl.style.width = `${Math.max(0, (remainingMs / totalMs) * 100)}%`;
 
-                    if (remainingMs <= 0) {
-                        clearReflexTimer();
-                        playBeep(true);
-                        toggleSpeechRecognition('dialogue');
-                    }
-                }, 100);
-            };
+                        if (remainingMs <= 0) {
+                            clearReflexTimer();
+                            playBeep(true);
+                            toggleSpeechRecognition('dialogue');
+                        }
+                    }, 100);
+                };
 
-            window.speechSynthesis.speak(utterance);
+                window.speechSynthesis.speak(utterance);
+            }, 220);
         }
 
         function revealDialogueSampleAnswer() {
@@ -2671,12 +2703,18 @@
                     return;
                 }
                 window.speechSynthesis.cancel();
-                const u = new SpeechSynthesisUtterance(text);
-                u.lang = 'zh-CN';
-                u.rate = rate;
-                u.onend = () => resolve();
-                u.onerror = () => resolve();
-                window.speechSynthesis.speak(u);
+                setTimeout(() => {
+                    if (sessionId !== shadowingSessionId) {
+                        resolve();
+                        return;
+                    }
+                    const u = new SpeechSynthesisUtterance(text);
+                    u.lang = 'zh-CN';
+                    u.rate = rate;
+                    u.onend = () => resolve();
+                    u.onerror = () => resolve();
+                    window.speechSynthesis.speak(u);
+                }, 180);
             });
         }
 
@@ -2701,7 +2739,6 @@
             document.getElementById('shadowing-pinyin').textContent = cur.pinyin || '';
             document.getElementById('shadowing-meaning').textContent = cur.meaning || '';
 
-            // Bước 1: Nghe lần 1 (ẩn chữ nếu đang bật Luyện tai)
             if (blindListen) {
                 maskedView.classList.remove('hidden');
                 revealedView.classList.add('hidden');
@@ -2713,12 +2750,10 @@
             await speakAsyncPromise(cur.hanzi, listeningRate, sessionId);
             if (!shadowingRunning || sessionId !== shadowingSessionId) return;
 
-            // Bước 2: Nghỉ 2.2s cho bạn nhại lại
             if (badge) badge.textContent = '🗣️ Bước 2: Đến lượt bạn nhại lại!';
             await waitAsyncPromise(2200, sessionId);
             if (!shadowingRunning || sessionId !== shadowingSessionId) return;
 
-            // Bước 3: Mở chữ đối chiếu & đọc lại lần 2 tốc độ tự nhiên
             maskedView.classList.add('hidden');
             revealedView.classList.remove('hidden');
             if (badge) badge.textContent = '👀 Bước 3: Đối chiếu chữ & nghe lại';
@@ -2728,9 +2763,23 @@
             await waitAsyncPromise(900, sessionId);
             if (!shadowingRunning || sessionId !== shadowingSessionId) return;
 
-            // Chuyển sang câu tiếp theo
             shadowingIndex = (shadowingIndex + 1) % items.length;
             runShadowingStep(sessionId);
+        }
+
+        // ==================== NHẬP / XUẤT EXCEL ====================
+        function setExcelStatusBanner(type, message) {
+            const banner = document.getElementById('excel-status-banner');
+            if (!banner) return;
+            banner.classList.remove('hidden', 'bg-blue-50', 'text-blue-700', 'bg-emerald-50', 'text-emerald-700', 'bg-rose-50', 'text-rose-700');
+            if (type === 'error') {
+                banner.classList.add('bg-rose-50', 'text-rose-700', 'dark:bg-rose-950/60', 'dark:text-rose-300');
+            } else if (type === 'success') {
+                banner.classList.add('bg-emerald-50', 'text-emerald-700', 'dark:bg-emerald-950/60', 'dark:text-emerald-300');
+            } else {
+                banner.classList.add('bg-blue-50', 'text-blue-700', 'dark:bg-blue-950/60', 'dark:text-blue-300');
+            }
+            banner.innerHTML = message;
         }
 
         function downloadExcelTemplate() {
@@ -2757,19 +2806,19 @@
                 },
                 {
                     "Chủ đề": "Nhà hàng & Ẩm thực",
-                    "Loại thẻ": "Câu giao tiếp",
-                    "Chữ Hán": "我要点菜",
-                    "Pinyin": "wǒ yào diǎn cài",
-                    "Nghĩa tiếng Việt": "Tôi muốn gọi món",
-                    "Câu ví dụ (Hán)": "服务员，我要点菜，请给我菜单。",
-                    "Pinyin ví dụ": "Fúwùyuán, wǒ yào diǎn cài, qǐng gěi wǒ càidān.",
-                    "Nghĩa ví dụ": "Phục vụ ơi, tôi muốn gọi món, vui lòng đưa thực đơn cho tôi."
+                    "Loại thẻ": "Hội thoại phản xạ",
+                    "Chữ Hán": "请问你们几位？",
+                    "Pinyin": "Qǐngwèn nǐmen jǐ wèi?",
+                    "Nghĩa tiếng Việt": "Phản xạ: Trả lời đi 2 người",
+                    "Câu ví dụ (Hán)": "我们两位，谢谢。",
+                    "Pinyin ví dụ": "Wǒmen liǎng wèi, xièxie.",
+                    "Nghĩa ví dụ": "Chúng tôi đi hai người, cảm ơn."
                 }
             ];
 
             const worksheet = XLSX.utils.json_to_sheet(templateData);
             worksheet['!cols'] = [
-                { wch: 22 }, { wch: 16 }, { wch: 22 }, { wch: 25 },
+                { wch: 22 }, { wch: 18 }, { wch: 22 }, { wch: 25 },
                 { wch: 28 }, { wch: 32 }, { wch: 34 }, { wch: 36 }
             ];
             const workbook = XLSX.utils.book_new();
@@ -2777,16 +2826,37 @@
             XLSX.writeFile(workbook, "HanNgu_PhanXa_File_Mau.xlsx");
         }
 
+        function getCellByAliases(rowObj, rowArr, aliases, fallbackColIdx) {
+            for (const key of Object.keys(rowObj)) {
+                const normKey = key.trim().toLowerCase().replace(/\s+/g, ' ');
+                if (aliases.some(a => normKey === a || normKey.includes(a))) {
+                    const val = String(rowObj[key] ?? '').trim();
+                    if (val !== '') return val;
+                }
+            }
+            if (Array.isArray(rowArr) && rowArr[fallbackColIdx] !== undefined && rowArr[fallbackColIdx] !== null) {
+                return String(rowArr[fallbackColIdx]).trim();
+            }
+            return '';
+        }
+
         function handleExcelUpload(event) {
             const input = event.target;
             const file = input.files && input.files[0];
             if (!file) return;
+
+            if (typeof XLSX === 'undefined') {
+                setExcelStatusBanner('error', 'Thư viện đọc Excel chưa tải xong. Vui lòng kiểm tra kết nối mạng và tải lại trang!');
+                input.value = '';
+                return;
+            }
 
             pendingExcelRows = [];
             const previewSection = document.getElementById('excel-preview-section');
             const tbody = document.getElementById('excel-preview-body');
             if (previewSection) previewSection.classList.add('hidden');
             if (tbody) tbody.innerHTML = '';
+            setExcelStatusBanner('info', `Đang đọc file <b>${escapeHtml(file.name)}</b>...`);
 
             const reader = new FileReader();
             reader.onload = function (e) {
@@ -2795,30 +2865,43 @@
                     const workbook = XLSX.read(data, { type: 'array' });
                     const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
                     const rows = XLSX.utils.sheet_to_json(firstSheet, { defval: "" });
+                    const arrayRows = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: "" });
 
-                    pendingExcelRows = rows.map(r => {
-                        const topicName = String(r['Chủ đề'] || r['Topic'] || r['Chu de'] || 'Chủ đề chung').trim();
-                        const rawType = String(r['Loại thẻ'] || r['Type'] || r['Loai the'] || 'Từ vựng').trim();
-                        const cardType = rawType.toLowerCase().includes('hội thoại')
+                    pendingExcelRows = rows.map((r, idx) => {
+                        const rowArr = arrayRows[idx + 1] || [];
+                        const topicName = getCellByAliases(r, rowArr, ['chủ đề', 'chu de', 'topic', 'bộ thẻ'], 0) || 'Chủ đề chung';
+                        const rawType = getCellByAliases(r, rowArr, ['loại thẻ', 'loai the', 'type', 'card_type', 'loại'], 1) || 'Từ vựng';
+                        const hanzi = getCellByAliases(r, rowArr, ['chữ hán', 'chu han', 'hanzi', 'tiếng trung', 'từ vựng'], 2);
+                        const pinyin = getCellByAliases(r, rowArr, ['pinyin', 'phiên âm', 'phien am'], 3);
+                        const meaning = getCellByAliases(r, rowArr, ['nghĩa tiếng việt', 'nghia tieng viet', 'nghĩa', 'nghia', 'meaning'], 4);
+                        const ex_hanzi = getCellByAliases(r, rowArr, ['câu ví dụ (hán)', 'ví dụ (hán)', 'vi du han', 'ví dụ', 'example', 'ex_hanzi'], 5);
+                        const ex_pinyin = getCellByAliases(r, rowArr, ['pinyin ví dụ', 'pinyin vi du', 'ex_pinyin'], 6);
+                        const ex_meaning = getCellByAliases(r, rowArr, ['nghĩa ví dụ', 'nghia vi du', 'ex_meaning'], 7);
+
+                        const lowerType = rawType.toLowerCase();
+                        const cardType = (lowerType.includes('hội thoại') || lowerType.includes('hoi thoai') || lowerType.includes('phản xạ'))
                             ? 'Hội thoại phản xạ'
-                            : (rawType.toLowerCase().includes('câu') ? 'Câu giao tiếp' : 'Từ vựng');
+                            : ((lowerType.includes('câu') || lowerType.includes('cau') || lowerType.includes('giao tiếp')) ? 'Câu giao tiếp' : 'Từ vựng');
+
                         return {
-                            topicTitle: topicName || 'Chủ đề chung',
+                            topicTitle: topicName,
                             card_type: cardType,
-                            hanzi: String(r['Chữ Hán'] || r['Hanzi'] || r['Chu Han'] || '').trim(),
-                            pinyin: String(r['Pinyin'] || r['Phiên âm'] || '').trim(),
-                            meaning: String(r['Nghĩa tiếng Việt'] || r['Nghĩa'] || r['Meaning'] || '').trim(),
-                            ex_hanzi: String(r['Câu ví dụ (Hán)'] || r['Ví dụ'] || r['Example'] || '').trim(),
-                            ex_pinyin: String(r['Pinyin ví dụ'] || '').trim(),
-                            ex_meaning: String(r['Nghĩa ví dụ'] || '').trim()
+                            hanzi,
+                            pinyin,
+                            meaning,
+                            ex_hanzi,
+                            ex_pinyin,
+                            ex_meaning
                         };
                     }).filter(item => item.hanzi && item.meaning);
 
                     if (pendingExcelRows.length === 0) {
+                        setExcelStatusBanner('error', 'Không tìm thấy dòng dữ liệu hợp lệ! File Excel cần có cột <b>Chữ Hán</b> và <b>Nghĩa tiếng Việt</b>.');
                         input.value = '';
                         return;
                     }
 
+                    setExcelStatusBanner('success', `Đã đọc thành công <b>${pendingExcelRows.length}</b> thẻ. Bấm nút <b>"Xác nhận nhập dữ liệu"</b> bên dưới để lưu!`);
                     document.getElementById('excel-preview-count').textContent = pendingExcelRows.length;
                     tbody.innerHTML = pendingExcelRows.map((row, idx) => `
                         <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/60 whitespace-nowrap">
@@ -2838,11 +2921,13 @@
                 } catch (err) {
                     console.error(err);
                     pendingExcelRows = [];
+                    setExcelStatusBanner('error', `Lỗi đọc file Excel: ${escapeHtml(err.message || 'File không hợp lệ')}`);
                 } finally {
                     input.value = '';
                 }
             };
             reader.onerror = function () {
+                setExcelStatusBanner('error', 'Không thể đọc tệp từ thiết bị. Vui lòng thử lại!');
                 input.value = '';
             };
             reader.readAsArrayBuffer(file);
@@ -2896,6 +2981,7 @@
 
                 if (supabaseClient) {
                     const cloudCards = cardsToInsert.filter(c => !String(c.topic_id).startsWith('local-'));
+                    const localOnlyCards = cardsToInsert.filter(c => String(c.topic_id).startsWith('local-'));
                     if (cloudCards.length > 0) {
                         const { data, error } = await supabaseClient.from('cards').insert(cloudCards).select();
                         if (!error && data) {
@@ -2903,6 +2989,12 @@
                         } else {
                             throw error;
                         }
+                    }
+                    if (localOnlyCards.length > 0) {
+                        localOnlyCards.forEach((c, idx) => {
+                            cards.push({ id: 'local-' + Date.now() + '-' + idx, ...c });
+                        });
+                        saveToLocalCache();
                     }
                 } else {
                     cardsToInsert.forEach((c, idx) => {
@@ -2921,8 +3013,10 @@
                 closeModal('excel-modal');
                 renderTopics();
                 renderCard();
+                if (activeAppTab === 'listening') renderListeningView();
             } catch (err) {
                 console.error(err);
+                setExcelStatusBanner('error', `Lỗi lưu dữ liệu: ${escapeHtml(err.message || 'Không thể lưu')}`);
             } finally {
                 btn.disabled = false;
                 btn.textContent = 'Xác nhận nhập dữ liệu';
