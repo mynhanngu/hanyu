@@ -2296,6 +2296,19 @@
 
             if (!hanzi || !meaning) return;
 
+            // Kiểm tra trùng lặp trong CÙNG chủ đề (nếu khác chủ đề vẫn cho phép lưu độc lập)
+            const isDuplicateInSameTopic = cards.some(
+                c => String(c.topic_id) === String(topic_id) && cleanChinesePunctuation(c.hanzi) === cleanChinesePunctuation(hanzi)
+            );
+            if (isDuplicateInSameTopic) {
+                currentTopicId = topic_id;
+                closeModal('add-card-modal');
+                renderTopics();
+                renderCard();
+                if (activeAppTab === 'listening') renderListeningView();
+                return;
+            }
+
             const newCardObj = { topic_id, card_type, hanzi, pinyin, meaning, ex_hanzi, ex_pinyin, ex_meaning };
 
             if (supabaseClient && !String(topic_id).startsWith('local-')) {
@@ -2972,16 +2985,45 @@
                     }
                 }
 
-                const cardsToInsert = pendingExcelRows.map(r => ({
-                    topic_id: topicMap[r.topicTitle.toLowerCase()],
-                    card_type: r.card_type || 'Từ vựng',
-                    hanzi: r.hanzi,
-                    pinyin: r.pinyin || '-',
-                    meaning: r.meaning,
-                    ex_hanzi: r.ex_hanzi || '',
-                    ex_pinyin: r.ex_pinyin || '',
-                    ex_meaning: r.ex_meaning || ''
-                }));
+                // Tạo tập khóa (topic_id + hanzi) để:
+                // 1. Cùng chữ Hán ở 2 chủ đề khác nhau -> lưu thành 2 thẻ độc lập ở mỗi chủ đề (không ghi đè)
+                // 2. Cùng chữ Hán trong CÙNG 1 chủ đề -> bỏ qua không nhân đôi
+                const existingKeysByTopic = new Set(
+                    cards.map(c => `${String(c.topic_id)}::${cleanChinesePunctuation(c.hanzi)}`)
+                );
+
+                const cardsToInsert = [];
+                let skippedDuplicatesCount = 0;
+
+                for (const r of pendingExcelRows) {
+                    const targetTopicId = topicMap[r.topicTitle.toLowerCase()];
+                    const dedupKey = `${String(targetTopicId)}::${cleanChinesePunctuation(r.hanzi)}`;
+
+                    if (existingKeysByTopic.has(dedupKey)) {
+                        skippedDuplicatesCount++;
+                        continue;
+                    }
+
+                    existingKeysByTopic.add(dedupKey);
+                    cardsToInsert.push({
+                        topic_id: targetTopicId,
+                        card_type: r.card_type || 'Từ vựng',
+                        hanzi: r.hanzi,
+                        pinyin: r.pinyin || '-',
+                        meaning: r.meaning,
+                        ex_hanzi: r.ex_hanzi || '',
+                        ex_pinyin: r.ex_pinyin || '',
+                        ex_meaning: r.ex_meaning || ''
+                    });
+                }
+
+                if (cardsToInsert.length === 0) {
+                    setExcelStatusBanner('info', `Tất cả <b>${skippedDuplicatesCount}</b> thẻ trong file đã tồn tại trong đúng chủ đề tương ứng nên không cần thêm trùng lặp.`);
+                    pendingExcelRows = [];
+                    document.getElementById('excel-preview-section').classList.add('hidden');
+                    document.getElementById('excel-file-input').value = '';
+                    return;
+                }
 
                 if (supabaseClient) {
                     const cloudCards = cardsToInsert.filter(c => !String(c.topic_id).startsWith('local-'));
