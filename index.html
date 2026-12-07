@@ -2288,20 +2288,24 @@
             const topic_id = document.getElementById('card-topic-select').value;
             const card_type = document.getElementById('card-type-select').value;
             const hanzi = document.getElementById('card-hanzi-input').value.trim();
-            const pinyin = document.getElementById('card-pinyin-input').value.trim();
+            const pinyin = document.getElementById('card-pinyin-input').value.trim() || '-';
             const meaning = document.getElementById('card-meaning-input').value.trim();
             const ex_hanzi = document.getElementById('card-ex-hanzi-input').value.trim();
             const ex_pinyin = document.getElementById('card-ex-pinyin-input').value.trim();
             const ex_meaning = document.getElementById('card-ex-meaning-input').value.trim();
 
-            if (!hanzi || !pinyin || !meaning) return;
+            if (!hanzi || !meaning) return;
 
             const newCardObj = { topic_id, card_type, hanzi, pinyin, meaning, ex_hanzi, ex_pinyin, ex_meaning };
 
             if (supabaseClient && !String(topic_id).startsWith('local-')) {
-                const { data, error } = await supabaseClient.from('cards').insert([newCardObj]).select().single();
-                if (!error && data) {
-                    cards.push(data);
+                let res = await supabaseClient.from('cards').insert([newCardObj]).select().single();
+                if (res.error && card_type === 'Hội thoại phản xạ') {
+                    // Dự phòng nếu bảng Supabase chỉ cho phép 'Từ vựng' / 'Câu giao tiếp'
+                    res = await supabaseClient.from('cards').insert([{ ...newCardObj, card_type: 'Câu giao tiếp' }]).select().single();
+                }
+                if (!res.error && res.data) {
+                    cards.push(res.data);
                 } else {
                     cards.push({ id: 'local-' + Date.now(), ...newCardObj });
                     saveToLocalCache();
@@ -2970,9 +2974,9 @@
 
                 const cardsToInsert = pendingExcelRows.map(r => ({
                     topic_id: topicMap[r.topicTitle.toLowerCase()],
-                    card_type: r.card_type,
+                    card_type: r.card_type || 'Từ vựng',
                     hanzi: r.hanzi,
-                    pinyin: r.pinyin || '',
+                    pinyin: r.pinyin || '-',
                     meaning: r.meaning,
                     ex_hanzi: r.ex_hanzi || '',
                     ex_pinyin: r.ex_pinyin || '',
@@ -2987,7 +2991,19 @@
                         if (!error && data) {
                             cards.push(...data);
                         } else {
-                            throw error;
+                            console.warn('Batch insert cards lỗi, chuyển sang lưu từng thẻ:', error);
+                            for (const item of cloudCards) {
+                                let res = await supabaseClient.from('cards').insert([item]).select().single();
+                                if (res.error && item.card_type === 'Hội thoại phản xạ') {
+                                    res = await supabaseClient.from('cards').insert([{ ...item, card_type: 'Câu giao tiếp' }]).select().single();
+                                }
+                                if (!res.error && res.data) {
+                                    cards.push(res.data);
+                                } else {
+                                    cards.push({ id: 'local-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6), ...item });
+                                }
+                            }
+                            saveToLocalCache();
                         }
                     }
                     if (localOnlyCards.length > 0) {
